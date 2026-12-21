@@ -1,6 +1,8 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import * as ImagePicker from 'expo-image-picker';
-import { submitExtractResultsJob } from '../../lib/dataService';
+import { separateResultScreenshots, submitExtractResultsJob } from '../../lib/dataService';
+import { prepareScorecardReader } from '../services/scorecardRuntime';
+import { scanCards, type SeparatedCards } from '../services/teamCards';
 import { BASE_URL, extractApiErrorMessage } from '../../lib/apiClient';
 import { CustomAlert as Alert } from '../../lib/AlertService';
 import { useOcrJobs } from '../../context/OcrJobContext';
@@ -11,6 +13,7 @@ import { ExtractedAIResult, LobbyData } from '../types';
 export type AIPhase =
   | 'idle'
   | 'uploading'   // images are being sent to the server
+  | 'scanning'
   | 'queued'      // job accepted — context is polling (pending → running)
   | 'done'
   | 'error';
@@ -20,6 +23,7 @@ export type AIPhase =
 export function transformExtractResult(raw: any): ExtractedAIResult[] {
   const rawTeams = raw?.teams ?? (Array.isArray(raw) ? raw : []);
   return rawTeams.map((team: any, index: number) => {
+    if (team.onDevice) return team as ExtractedAIResult;
     const players = team.players ?? [];
     const teamKills =
       team.kills !== undefined
@@ -55,7 +59,7 @@ export function transformExtractResult(raw: any): ExtractedAIResult[] {
             return url;
           });
       })(),
-      cell_request_id: team.cell_request_id,
+      cell_request_id: team.cell_request_id ?? raw?.cell_request_id,
     };
   });
 }
@@ -145,6 +149,9 @@ export function useAIExtractionAsync(
   navigation: any,
 ): UseAIExtractionAsyncReturn {
   const ocrJobCtx = useOcrJobs();
+  const onDevice = (lobby?.game || 'freeFire').toLowerCase().replace(/ /g, '') === 'freefire';
+  const uploading = useRef(false);
+  const separated = useRef<{ key: string; batch: SeparatedCards } | null>(null);
   // Subscription-aware gate: active subscribers have unlimited AI (backend
   // enforces the same policy — see ocr.py `_has_active_subscription`).
   const { canUseAI } = useSubscription();
@@ -207,7 +214,7 @@ export function useAIExtractionAsync(
 
     // If job no longer exists but we have local state, reset it
     // This handles the case where user dismissed/submitted results
-    if (!job && (aiResults.length > 0 || showMapping || phase !== 'idle')) {
+    if (!job && !uploading.current && (aiResults.length > 0 || showMapping || phase !== 'idle')) {
       setAiResults([]);
       setShowMapping(false);
       setPhase('idle');
@@ -218,6 +225,7 @@ export function useAIExtractionAsync(
     }
 
     if (!job) return;
+    if (uploading.current && job.status !== 'done') return;
 
     // Update live status text
     setJobStatus(job.status);
@@ -234,7 +242,7 @@ export function useAIExtractionAsync(
       setMappings(initialMappings);
       setShowMapping(true);
       setPhase('done');
-      refreshUser();
+      if (!job.jobId.startsWith('device-')) refreshUser();
     }
 
     if (job.status === 'failed' && job.jobId !== processedJobIdRef.current) {
@@ -260,7 +268,7 @@ export function useAIExtractionAsync(
   }, []);
 
   const handlePickResultImages = useCallback(async () => {
-    if (!canUseAI) {
+    if (!onDevice && !canUseAI) {
       Alert.alert(
         'Insufficient Credits',
         'You need at least 1 AI Credit to perform result extraction.',
@@ -281,16 +289,13 @@ export function useAIExtractionAsync(
     if (!result.canceled) {
       setResultImages(prev => [...prev, ...result.assets]);
     }
-  }, [canUseAI, navigation]);
+  }, [onDevice, canUseAI, navigation]);
 
   const handleRemoveResultImage = useCallback((index: number) => {
     setResultImages(prev => prev.filter((_, i) => i !== index));
   }, []);
 
-  /**
-   * Submits images to the v2 endpoint and hands off polling to OcrJobContext.
-   * The context polling loop survives navigation — no more lost state.
-   */
+  // Free Fire uses the separator only. Other games keep their existing v3 jobs.
   const handleAIUpload = useCallback(
     async (images: ImagePicker.ImagePickerAsset[]) => {
       if (images.length === 0) {
@@ -302,8 +307,30 @@ export function useAIExtractionAsync(
         return;
       }
 
+      if (uploading.current) return;
+      if (images.length > 3) {
+        Alert.alert('Too many screenshots', 'Select up to three screenshots at a time.');
+        return;
+      }
+      uploading.current = true;
       try {
         setPhase('uploading');
+        if (onDevice) {
+          setJobStatus('Loading on-device reader…');
+          const infer = await prepareScorecardReader();
+          const key = JSON.stringify([lobby.id, images.map(image => image.uri)]);
+          if (separated.current?.key !== key) {
+            setJobStatus('Separating team cards…');
+            const batch: SeparatedCards = await separateResultScreenshots(lobby.id, images);
+            if (!batch?.cards?.length) throw new Error('No team cards were found.');
+            separated.current = { key, batch };
+          }
+          setPhase('scanning');
+          const teams = await scanCards(separated.current.batch, infer, setJobStatus);
+          ocrJobCtx.saveDeviceResult(lobby.id, lobby.name, teams);
+          separated.current = null;
+          return;
+        }
         const res = await submitExtractResultsJob(lobby.id, images);
 
         if (res?.job_id) {
@@ -327,7 +354,7 @@ export function useAIExtractionAsync(
       } catch (err: any) {
         setPhase('error');
 
-        if (err.response?.status === 402) {
+        if (!onDevice && err.response?.status === 402) {
           Alert.alert(
             'Insufficient Credits',
             'You have run out of AI Credits.',
@@ -342,9 +369,11 @@ export function useAIExtractionAsync(
             extractApiErrorMessage(err, 'Something went wrong. Please try again.'),
           );
         }
+      } finally {
+        uploading.current = false;
       }
     },
-    [lobby?.id, lobby?.name, ocrJobCtx, navigation],
+    [lobby?.id, lobby?.name, onDevice, ocrJobCtx, navigation],
   );
 
   return {

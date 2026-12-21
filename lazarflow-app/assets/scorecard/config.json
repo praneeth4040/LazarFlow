@@ -1,0 +1,47 @@
+{
+  "format": "ONNX",
+  "opset": 17,
+  "precision": "FP32",
+  "layout": "NCHW",
+  "channel_order": "BGR",
+  "input": "image",
+  "output": "probabilities",
+  "supported_card_widths": [
+    625,
+    775
+  ],
+  "detector": {
+    "file": "detector.onnx",
+    "min_side": 224,
+    "max_side": 4000,
+    "dimension_multiple": 32,
+    "scale": 0.00392156862745098,
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ],
+    "threshold": 0.3,
+    "box_threshold": 0.4,
+    "unclip_ratio": 1.4,
+    "max_candidates": 1000
+  },
+  "recognizer": {
+    "file": "recognizer.onnx",
+    "dictionary": "dictionary.txt",
+    "decoder": "CTC",
+    "blank_id": 0,
+    "space_id": 509,
+    "classes": 510,
+    "height": 48,
+    "min_width": 320,
+    "max_width": 3200,
+    "wide_crop_padding": 4,
+    "rotate_tall_crops": false
+  }
+}

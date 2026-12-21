@@ -593,19 +593,27 @@ export const updateThemeConfig = async (id, status, mappingConfig) => {
 
 // ─── Async Background OCR Job Functions (v3 endpoints) ───────────────────────
 
-/**
- * Submit scoreboard screenshots for async AI extraction (v3 pipeline).
- * Returns a job_id immediately (HTTP 202).
- */
-export const submitExtractResultsJob = async (lobbyId, imageAssets, options = {}) => {
+const resultScreenshots = (lobbyId, imageAssets) => {
     const formData = new FormData();
     formData.append('lobbyId', lobbyId);
     imageAssets.forEach((asset, idx) => {
         const filename = asset.uri.split('/').pop() || `image_${idx}.jpg`;
         const match = /\.(\w+)$/.exec(filename);
-        const type = match ? `image/${match[1]}` : 'image/jpeg';
+        const type = asset.mimeType || (match ? `image/${match[1]}` : 'image/jpeg');
         formData.append('images', { uri: asset.uri, name: filename, type });
     });
+    return formData;
+};
+
+export const separateResultScreenshots = async (lobbyId, imageAssets) => {
+    const { data } = await apiClient.post('/api/ai/separate-results', resultScreenshots(lobbyId, imageAssets), {
+        headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    return data;
+};
+
+export const submitExtractResultsJob = async (lobbyId, imageAssets, options = {}) => {
+    const formData = resultScreenshots(lobbyId, imageAssets);
     if (options.provider) formData.append('provider', options.provider);
     const { data } = await apiClient.post('/api/ai/extract-results-v3-async', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },

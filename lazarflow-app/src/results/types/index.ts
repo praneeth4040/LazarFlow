@@ -7,10 +7,18 @@ export interface ProcessedSlot {
 
 export interface ExtractedAIResult {
     rank: string | number;
+    onDevice?: boolean;
+    reviewReason?: string;
     kills?: number;
     players?: { name: string; kills?: number }[];
     verification_urls?: string[];
     cell_request_id?: string;
+}
+
+export interface EditableAIData {
+    rank: string;
+    players: { name: string; kills?: number }[];
+    totalKills: number;
 }
 
 export interface MatchResult {
@@ -34,6 +42,7 @@ export interface LobbyPointSystemData {
 
 export interface LobbyData {
     id: string;
+    game?: string;
     name: string;
     kill_points: number;
     points_system: LobbyPointSystemData[];

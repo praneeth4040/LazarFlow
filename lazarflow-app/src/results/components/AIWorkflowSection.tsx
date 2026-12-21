@@ -212,10 +212,13 @@ export const AIWorkflowSection: React.FC<AIWorkflowSectionProps> = ({
 
                             <View style={{ alignItems: 'center', gap: 4 }}>
                                 <Text style={{ color: Theme.colors.textPrimary, fontWeight: '700', fontSize: 17, textAlign: 'center' }}>
-                                    {aiPhase === 'uploading' ? 'Uploading Screenshots...' : 'LexiView AI is Analyzing'}
+                                    {aiPhase === 'scanning' ? 'Reading on this device' :
+                                        aiPhase === 'uploading' ? 'Preparing screenshots' : 'LexiView AI is Analyzing'}
                                 </Text>
                                 <Text style={{ color: Theme.colors.textSecondary, fontSize: 13, textAlign: 'center', lineHeight: 19 }}>
-                                    {aiPhase === 'uploading'
+                                    {aiPhase === 'scanning' || (aiPhase === 'uploading' && aiJobStatus)
+                                        ? aiJobStatus
+                                        : aiPhase === 'uploading'
                                         ? 'Sending your images to the server'
                                         : aiJobStatus === 'running'
                                             ? 'Processing OCR and matching players'
@@ -304,7 +307,7 @@ export const AIWorkflowSection: React.FC<AIWorkflowSectionProps> = ({
                                             <Upload size={32} color={Theme.colors.accent} />
                                         </View>
                                         <Text style={styles.uploadBoxText}>Upload Result Screenshots</Text>
-                                        <Text style={styles.uploadBoxSubtext}>Select multiple images for all ranks</Text>
+                                        <Text style={styles.uploadBoxSubtext}>Select up to 3 screenshots</Text>
                                     </>
                                 )}
                             </TouchableOpacity>

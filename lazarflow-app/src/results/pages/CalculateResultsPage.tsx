@@ -13,6 +13,7 @@ import { lobbyRepository } from '../../shared/infrastructure/repositories/LobbyR
 import { useLobbyMapping } from '../hooks/useLobbyMapping';
 import { useAIExtractionAsync } from '../hooks/useAIExtractionAsync';
 import { useResultsManagement } from '../hooks/useResultsManagement';
+import type { EditableAIData } from '../types';
 import { useResultsInterstitialAd } from '../../hooks/useResultsInterstitialAd';
 import { styles } from '../styles/calculateResults.styles';
 
@@ -125,12 +126,9 @@ export const CalculateResultsPage = ({ route, navigation }: any) => {
     };
 
     // Convenience boolean — true while the async job is in flight
-    const extracting = aiPhase === 'uploading' || aiPhase === 'queued';
+    const extracting = aiPhase === 'uploading' || aiPhase === 'queued' || aiPhase === 'scanning';
 
-    const [editableAiData, setEditableAiData] = useState<Record<number, {
-        players: { name: string; kills: number }[];
-        totalKills: number;
-    }>>({});
+    const [editableAiData, setEditableAiData] = useState<Record<number, EditableAIData>>({});
 
     // Preload interstitial ad — fires after results are saved successfully
     const { showAdIfReady } = useResultsInterstitialAd();
@@ -165,10 +163,11 @@ export const CalculateResultsPage = ({ route, navigation }: any) => {
     // Initialise editable kill data each time AI extraction returns new results
     useEffect(() => {
         if (aiResults.length > 0) {
-            const initial: Record<number, { players: { name: string; kills: number }[]; totalKills: number }> = {};
+            const initial: Record<number, EditableAIData> = {};
             aiResults.forEach((res: any, idx: number) => {
                 safeSet(initial, idx, {
-                    players: (res.players || []).map((p: any) => ({ name: p.name, kills: p.kills || 0 })),
+                    rank: String(res.rank),
+                    players: (res.players || []).map((p: any) => ({ name: p.name, kills: p.kills })),
                     totalKills: res.kills || 0,
                 });
             });
@@ -286,7 +285,7 @@ export const CalculateResultsPage = ({ route, navigation }: any) => {
         setMappingModalVisible(true);
     };
 
-    const handleUpdateEditableData = (index: number, data: { players: { name: string; kills: number }[]; totalKills: number }) => {
+    const handleUpdateEditableData = (index: number, data: EditableAIData) => {
         setEditableAiData((prev) => {
             const next = { ...prev };
             safeSet(next, index, data);
@@ -296,6 +295,21 @@ export const CalculateResultsPage = ({ route, navigation }: any) => {
 
     // Handler for combined submit (AI mapping review)
     const handleCombinedSubmit = async () => {
+        const ranks = new Set<number>();
+        for (const [index, result] of aiResults.entries()) {
+            if (!result.onDevice) continue;
+            const entry = editableAiData[index];
+            const rank = Number(entry?.rank);
+            if (!Number.isInteger(rank) || rank < 1 || rank > 50 || ranks.has(rank)) {
+                Alert.alert('Check ranks', 'Each team needs a unique rank from 1 to 50.');
+                return;
+            }
+            ranks.add(rank);
+            if (!entry?.players.length || entry.players.some(p => !p.name.trim() || p.kills == null)) {
+                Alert.alert('Check players', `Fill in each player name and kills for rank ${rank}, including zero kills.`);
+                return;
+            }
+        }
         const unmapped = aiResults.filter((res: any) => !safeGet(mappings, res.rank));
         if (unmapped.length > 0) {
             // Partial mapping is allowed: unmapped ranks are stored as unlinked
@@ -324,7 +338,7 @@ export const CalculateResultsPage = ({ route, navigation }: any) => {
                 ?? (res.players || []).map((p: any) => ({ name: p.name, kills: p.kills || 0 }));
             const totalKills: number = editable?.totalKills ?? (res.kills || 0);
 
-            const pos = parseInt(String(res.rank));
+            const pos = Number(editable?.rank ?? res.rank);
             const pointsEntry = lobby.points_system?.find((p: any) => p.placement === pos);
             const placementPoints = pointsEntry ? pointsEntry.points : 0;
             const killPoints = totalKills * (lobby.kill_points || 0);
@@ -337,7 +351,7 @@ export const CalculateResultsPage = ({ route, navigation }: any) => {
                 return {
                     team_id: null,
                     team_name: `Unidentified (Rank ${pos})`,
-                    position: String(res.rank),
+                    position: String(pos),
                     kills: totalKills,
                     placement_points: placementPoints,
                     kill_points: killPoints,
@@ -367,7 +381,7 @@ export const CalculateResultsPage = ({ route, navigation }: any) => {
             return {
                 team_id: team.id,
                 team_name: team.team_name,
-                position: String(res.rank),
+                position: String(pos),
                 kills: totalKills,
                 placement_points: placementPoints,
                 kill_points: killPoints,
@@ -378,9 +392,8 @@ export const CalculateResultsPage = ({ route, navigation }: any) => {
             };
         }).filter(Boolean) as any[];
 
-        await handleSubmitWithResults(builtResults);
-
-        if (lobby?.id) {
+        const saved = await handleSubmitWithResults(builtResults);
+        if (saved && lobby?.id) {
             clearJob(lobby.id, 'extract_results');
         }
     };

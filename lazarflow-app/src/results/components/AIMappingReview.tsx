@@ -3,20 +3,10 @@ import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, Image } fro
 import { ChevronDown, Check, Skull, AlertCircle, Maximize2, Edit2 } from 'lucide-react-native';
 import { Theme } from '../../styles/theme';
 import { styles } from '../styles/calculateResults.styles';
-import { ExtractedAIResult } from '../types';
+import { EditableAIData, ExtractedAIResult } from '../types';
 import VerificationImageSlider from './VerificationImageSlider';
 
-interface AIResultPlayer {
-    name: string;
-    kills?: number;
-}
-
 type AIResult = ExtractedAIResult;
-
-interface EditableAIData {
-    players: AIResultPlayer[];
-    totalKills: number;
-}
 
 interface AIMappingReviewProps {
     aiResults: AIResult[];
@@ -58,10 +48,15 @@ export const AIMappingReview: React.FC<AIMappingReviewProps> = ({
                 const rankStr = String(res.rank);
                 const isMapped = !!mappings[rankStr];
                 const editable = editableAiData[index] || {
-                    players: (res.players || []).map((p: any) => ({ name: p.name, kills: p.kills || 0 })),
+                    rank: rankStr,
+                    players: res.players || [],
                     totalKills: res.kills || 0,
                 };
-                const placementPoints = lobby.points_system?.find((p: any) => p.placement === parseInt(rankStr))?.points || 0;
+                const changePlayers = (players: EditableAIData['players']) => {
+                    const totalKills = players.reduce((sum, p) => sum + (p.kills ?? 0), 0);
+                    onUpdateEditableData(index, { ...editable, players, totalKills });
+                };
+                const placementPoints = lobby.points_system?.find((p: any) => p.placement === Number(editable.rank))?.points || 0;
                 const killPoints = editable.totalKills * (lobby.kill_points || 0);
                 const totalPoints = placementPoints + killPoints;
 
@@ -74,7 +69,11 @@ export const AIMappingReview: React.FC<AIMappingReviewProps> = ({
                         <View style={styles.rankHeader}>
                             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                                 <Text style={styles.rankPrefix}>#</Text>
-                                <Text style={styles.rankInput}>{res.rank}</Text>
+                                {res.onDevice ? (
+                                    <TextInput style={styles.rankInput} keyboardType="number-pad" maxLength={2}
+                                        accessibilityLabel="Team rank" value={editable.rank}
+                                        onChangeText={rank => onUpdateEditableData(index, { ...editable, rank: rank.replace(/\D/g, '') })} />
+                                ) : <Text style={styles.rankInput}>{res.rank}</Text>}
                             </View>
 
                             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -93,6 +92,7 @@ export const AIMappingReview: React.FC<AIMappingReviewProps> = ({
                         </View>
 
                         {/* Team picker */}
+                        {res.reviewReason && <Text style={styles.mappingSubtitle}>{res.reviewReason}</Text>}
                         <TouchableOpacity
                             style={[styles.teamSelectorBox, isMapped && styles.teamSelectorBoxMapped]}
                             onPress={() => onSelectTeam(res)}
@@ -116,6 +116,11 @@ export const AIMappingReview: React.FC<AIMappingReviewProps> = ({
                         <View style={[styles.expandedMembersContainer, isMapped && { backgroundColor: '#fff', borderColor: '#d1fae5' }]}>
                             <View style={styles.membersHeaderRow}>
                                 <Text style={styles.membersHeaderLabel}>PLAYER KILLS</Text>
+                                {res.onDevice && editable.players.length < 4 && (
+                                    <TouchableOpacity onPress={() => changePlayers([...editable.players, { name: '' }])}>
+                                        <Text style={{ color: Theme.colors.accent }}>+ Add player</Text>
+                                    </TouchableOpacity>
+                                )}
                             </View>
                             {editable.players.length > 0 ? (
                                 <View style={styles.membersList}>
@@ -146,7 +151,7 @@ export const AIMappingReview: React.FC<AIMappingReviewProps> = ({
                                                             autoFocus
                                                         />
                                                     ) : (
-                                                        <Text style={styles.memberNameText} numberOfLines={1}>{player.name}</Text>
+                                                        <Text style={styles.memberNameText} numberOfLines={1}>{player.name || 'Enter name'}</Text>
                                                     )}
                                                     <TouchableOpacity 
                                                         style={{ marginLeft: 8, padding: 4 }}
@@ -160,19 +165,26 @@ export const AIMappingReview: React.FC<AIMappingReviewProps> = ({
                                                     <TextInput
                                                         style={[styles.memberKillInput, isMapped && { color: '#059669' }]}
                                                         keyboardType="numeric"
-                                                        value={String(player.kills)}
+                                                        value={player.kills == null ? '' : String(player.kills)}
+                                                        maxLength={3}
                                                         onChangeText={(val) => {
-                                                            const newKills = parseInt(val) || 0;
+                                                            const digits = val.replace(/\D/g, '');
+                                                            const newKills = !digits && res.onDevice ? undefined : Number(digits);
                                                             const newPlayers = editable.players.map((p: any, i: number) =>
                                                                 i === pIdx ? { ...p, kills: newKills } : p
                                                             );
-                                                            const newTotal = newPlayers.reduce((sum: number, p: any) => sum + (p.kills || 0), 0);
-                                                            onUpdateEditableData(index, { players: newPlayers, totalKills: newTotal });
+                                                            changePlayers(newPlayers);
                                                         }}
-                                                        placeholder="0"
+                                                        placeholder={res.onDevice ? '?' : '0'}
                                                         placeholderTextColor={Theme.colors.textSecondary}
                                                     />
                                                 </View>
+                                                {res.onDevice && (
+                                                    <TouchableOpacity accessibilityLabel="Remove player" style={{ padding: 8 }}
+                                                        onPress={() => changePlayers(editable.players.filter((_, i) => i !== pIdx))}>
+                                                        <Text style={{ color: Theme.colors.textSecondary }}>×</Text>
+                                                    </TouchableOpacity>
+                                                )}
                                             </View>
                                         );
                                     })}

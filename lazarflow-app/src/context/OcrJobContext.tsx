@@ -10,6 +10,7 @@ import { AppState, AppStateStatus } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getOcrJobStatus, listOcrJobs } from '../lib/dataService';
 import { socketService, JobUpdatePayload } from '../lib/socketService';
+import type { ExtractedAIResult } from '../results/types';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -41,6 +42,7 @@ interface OcrJobContextValue {
   activeJobsCount: number;
   activeJobForLobby: (lobbyId: string) => OcrJob | null;
   startJob: (params: StartJobParams) => void;
+  saveDeviceResult: (lobbyId: string, lobbyName: string, teams: ExtractedAIResult[]) => void;
   markAllRead: () => void;
   dismissJob: (jobId: string) => void;
   clearCompletedJobs: () => void;
@@ -323,7 +325,7 @@ export const OcrJobProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           if (!localJob || sj.status !== localJob.status) {
             merged.push({
               jobId: sj.id,
-              jobType: sj.job_type === 'extract_results' ? 'extract_results' : 'process_lobby',
+              jobType: ['extract_results', 'extract_results_v3'].includes(sj.job_type) ? 'extract_results' : 'process_lobby',
               lobbyId: sj.lobby_id,
               lobbyName: sj.lobby_name || 'Lobby',
               status: sj.status as OcrJobStatus,
@@ -415,6 +417,20 @@ export const OcrJobProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [stopPolling, startPolling],
   );
 
+  // Store completed local results for review after navigation. A device job
+  // never gets a server polling timer or a socket subscription.
+  const saveDeviceResult = useCallback((lobbyId: string, lobbyName: string, teams: ExtractedAIResult[]) => {
+    const result: OcrJob = {
+      jobId: `device-${lobbyId}-${Date.now()}`, jobType: 'extract_results', lobbyId, lobbyName,
+      status: 'done', result: { teams }, error: null, submittedAt: new Date().toISOString(), isRead: false,
+    };
+    setJobs(prev => {
+      const next = [result, ...prev.filter(j => j.lobbyId !== lobbyId || j.jobType !== 'extract_results')];
+      AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  }, []);
+
   const markAllRead = useCallback(() => {
     setJobs(prev => {
       const next = prev.map(j => ({ ...j, isRead: true }));
@@ -479,6 +495,7 @@ export const OcrJobProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         activeJobsCount,
         activeJobForLobby,
         startJob,
+        saveDeviceResult,
         markAllRead,
         dismissJob,
         clearCompletedJobs,

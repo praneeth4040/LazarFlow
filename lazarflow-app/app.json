@@ -4,7 +4,7 @@
     "slug": "lazarflow-app",
     "owner": "praneeth4400",
     "scheme": "lazarflow",
-    "version": "3.1.0",
+    "version": "3.2.0",
     "runtimeVersion": {
       "policy": "appVersion"
     },
@@ -95,6 +95,7 @@
       "favicon": "./assets/logo.png"
     },
     "plugins": [
+      "onnxruntime-react-native",
       "./plugins/withAndroidRepositories.js",
       "./plugins/withScopedWritePermission.js",
       "@react-native-google-signin/google-signin",
