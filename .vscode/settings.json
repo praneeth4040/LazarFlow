@@ -1,3 +1,6 @@
 {
-    "git.autoStash": true
+    "git.autoStash": true,
+    "git.scanRepositories": [
+        "lazarflow-backend/LazarFlow-backend"
+    ]
 }
