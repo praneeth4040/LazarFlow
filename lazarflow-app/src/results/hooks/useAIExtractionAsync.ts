@@ -1,12 +1,13 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import { separateResultScreenshots, submitExtractResultsJob } from '../../lib/dataService';
+import { scorecardDevice } from '../services/scorecardDevice';
+import { ScorecardTimings } from '../services/scorecardTimings';
 import { prepareScorecardReader } from '../services/scorecardRuntime';
-import { scanCards, type SeparatedCards } from '../services/teamCards';
+import { prepareScan, scanCards, type SeparatedCards } from '../services/teamCards';
 import { BASE_URL, extractApiErrorMessage } from '../../lib/apiClient';
 import { CustomAlert as Alert } from '../../lib/AlertService';
 import { useOcrJobs } from '../../context/OcrJobContext';
-import { useSubscription } from '../../hooks/useSubscription';
 import { ExtractedAIResult, LobbyData } from '../types';
 
 /** Fine-grained UI phases for the async extraction flow */
@@ -128,7 +129,7 @@ function buildInitialMappings(
 
 interface UseAIExtractionAsyncReturn {
   phase: AIPhase;
-  jobStatus: string | null;
+  progress: number | null;
   aiResults: ExtractedAIResult[];
   showMapping: boolean;
   mappings: Record<string, string>;
@@ -144,17 +145,11 @@ interface UseAIExtractionAsyncReturn {
 export function useAIExtractionAsync(
   lobby: LobbyData,
   teams: any[],
-  user: any,
-  refreshUser: () => void,
-  navigation: any,
 ): UseAIExtractionAsyncReturn {
   const ocrJobCtx = useOcrJobs();
   const onDevice = (lobby?.game || 'freeFire').toLowerCase().replace(/ /g, '') === 'freefire';
   const uploading = useRef(false);
   const separated = useRef<{ key: string; batch: SeparatedCards } | null>(null);
-  // Subscription-aware gate: active subscribers have unlimited AI (backend
-  // enforces the same policy — see ocr.py `_has_active_subscription`).
-  const { canUseAI } = useSubscription();
 
   // ── Restore state from context on mount ────────────────────────────────────
   const contextJob = ocrJobCtx.activeJobForLobby(lobby?.id);
@@ -174,9 +169,7 @@ export function useAIExtractionAsync(
   };
 
   const [phase, setPhase] = useState<AIPhase>(getInitialPhase);
-  const [jobStatus, setJobStatus] = useState<string | null>(
-    contextJob?.status ?? null,
-  );
+  const [progress, setProgress] = useState<number | null>(null);
   const [aiResults, setAiResults] = useState<ExtractedAIResult[]>(getInitialResults);
   const [showMapping, setShowMapping] = useState(contextJob?.status === 'done');
   const [mappings, setMappings] = useState<Record<string, string>>(() => {
@@ -219,16 +212,13 @@ export function useAIExtractionAsync(
       setShowMapping(false);
       setPhase('idle');
       setMappings({});
-      setJobStatus(null);
+      setProgress(null);
       processedJobIdRef.current = null;
       return;
     }
 
     if (!job) return;
     if (uploading.current && job.status !== 'done') return;
-
-    // Update live status text
-    setJobStatus(job.status);
 
     if (job.status === 'running' || job.status === 'queued' || job.status === 'uploading') {
       setPhase('queued');
@@ -242,7 +232,6 @@ export function useAIExtractionAsync(
       setMappings(initialMappings);
       setShowMapping(true);
       setPhase('done');
-      if (!job.jobId.startsWith('device-')) refreshUser();
     }
 
     if (job.status === 'failed' && job.jobId !== processedJobIdRef.current) {
@@ -250,7 +239,7 @@ export function useAIExtractionAsync(
       setPhase('error');
       Alert.alert(
         'Extraction Failed',
-        job.error ?? 'Something went wrong. Please try again.',
+        'We couldn’t read the results. Try clearer screenshots or enter the scores manually.',
       );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -260,7 +249,7 @@ export function useAIExtractionAsync(
 
   const reset = useCallback(() => {
     setPhase('idle');
-    setJobStatus(null);
+    setProgress(null);
     setAiResults([]);
     setShowMapping(false);
     setMappings({});
@@ -268,18 +257,6 @@ export function useAIExtractionAsync(
   }, []);
 
   const handlePickResultImages = useCallback(async () => {
-    if (!onDevice && !canUseAI) {
-      Alert.alert(
-        'Insufficient Credits',
-        'You need at least 1 AI Credit to perform result extraction.',
-        [
-          { text: 'Later', style: 'cancel' } as any,
-          { text: 'Store', onPress: () => navigation.navigate('SubscriptionPlans') } as any,
-        ],
-      );
-      return;
-    }
-
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsMultipleSelection: true,
@@ -289,7 +266,7 @@ export function useAIExtractionAsync(
     if (!result.canceled) {
       setResultImages(prev => [...prev, ...result.assets]);
     }
-  }, [onDevice, canUseAI, navigation]);
+  }, []);
 
   const handleRemoveResultImage = useCallback((index: number) => {
     setResultImages(prev => prev.filter((_, i) => i !== index));
@@ -316,19 +293,24 @@ export function useAIExtractionAsync(
       try {
         setPhase('uploading');
         if (onDevice) {
-          setJobStatus('Loading on-device reader…');
-          const infer = await prepareScorecardReader();
+          const timings = __DEV__ && process.env.EXPO_PUBLIC_OCR_TIMINGS === '1' ? new ScorecardTimings() : undefined;
           const key = JSON.stringify([lobby.id, images.map(image => image.uri)]);
-          if (separated.current?.key !== key) {
-            setJobStatus('Separating team cards…');
-            const batch: SeparatedCards = await separateResultScreenshots(lobby.id, images);
-            if (!batch?.cards?.length) throw new Error('No team cards were found.');
-            separated.current = { key, batch };
+          setProgress(null);
+          try {
+            const device = scorecardDevice().catch(() => undefined);
+            const { batch, infer } = await prepareScan(
+              prepareScorecardReader, () => separateResultScreenshots(lobby.id, images),
+              separated, key, timings,
+            );
+            setPhase('scanning');
+            const options = await device;
+            const scan = () => scanCards(batch, infer, setProgress, undefined, timings, options);
+            const teams = await (timings ? timings.measure('scan', scan) : scan());
+            ocrJobCtx.saveDeviceResult(lobby.id, lobby.name, teams);
+            separated.current = null;
+          } finally {
+            timings?.report();
           }
-          setPhase('scanning');
-          const teams = await scanCards(separated.current.batch, infer, setJobStatus);
-          ocrJobCtx.saveDeviceResult(lobby.id, lobby.name, teams);
-          separated.current = null;
           return;
         }
         const res = await submitExtractResultsJob(lobby.id, images);
@@ -354,31 +336,20 @@ export function useAIExtractionAsync(
       } catch (err: any) {
         setPhase('error');
 
-        if (!onDevice && err.response?.status === 402) {
-          Alert.alert(
-            'Insufficient Credits',
-            'You have run out of AI Credits.',
-            [
-              { text: 'Later', style: 'cancel' } as any,
-              { text: 'View Store', onPress: () => navigation.navigate('SubscriptionPlans') } as any,
-            ],
-          );
-        } else {
-          Alert.alert(
-            'Extraction Failed',
-            extractApiErrorMessage(err, 'Something went wrong. Please try again.'),
-          );
-        }
+        Alert.alert(
+          'Extraction Failed',
+          extractApiErrorMessage(err, 'Please check your screenshots and try again, or enter the scores manually.'),
+        );
       } finally {
         uploading.current = false;
       }
     },
-    [lobby?.id, lobby?.name, onDevice, ocrJobCtx, navigation],
+    [lobby?.id, lobby?.name, onDevice, ocrJobCtx],
   );
 
   return {
     phase,
-    jobStatus,
+    progress,
     aiResults,
     showMapping,
     mappings,

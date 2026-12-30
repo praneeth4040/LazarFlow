@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal, Dimensions } from 'react-native';
-import { Settings, Edit, Trash2, Flag, ArrowRight, Trophy, Swords, Gamepad2, Flame, Share2 } from 'lucide-react-native';
+import { View, Text, Image, StyleSheet, TouchableOpacity, Modal, Dimensions, useWindowDimensions } from 'react-native';
+import { EllipsisVertical, Edit, Trash2, Flag, ArrowRight, Trophy, Swords, Gamepad2, Flame } from 'lucide-react-native';
 import { Theme } from '../../styles/theme';
 import { formatAlphanumericDate } from '../../lib/dateUtils';
 import { Lobby } from '../types';
@@ -59,6 +59,7 @@ const LobbyCard: React.FC<LobbyCardProps> = ({
     onPress
 }) => {
     const { Icon, color, bg } = getLobbyIconConfig(lobby.game, index);
+    const compact = useWindowDimensions().width < 350;
     const { activeJobForLobby } = useOcrJobs();
     
     // Check if there is an active extraction job for this lobby
@@ -98,6 +99,7 @@ const LobbyCard: React.FC<LobbyCardProps> = ({
         <TouchableOpacity 
             style={[
                 styles.lobbyCard, 
+                compact && styles.compactCard,
                 { zIndex: isOpen ? 10 : 1 },
                 isProcessing && styles.lobbyCardProcessing
             ]}
@@ -108,7 +110,7 @@ const LobbyCard: React.FC<LobbyCardProps> = ({
             {isProcessing && (
                 <View style={[StyleSheet.absoluteFillObject as any, styles.processingOverlay]}>
                      <View style={styles.processingBadge}>
-                        <Text style={styles.processingBadgeText}>PROCESSING...</Text>
+                        <Text style={styles.processingBadgeText}>IN PROGRESS</Text>
                     </View>
                 </View>
             )}
@@ -183,16 +185,36 @@ const LobbyCard: React.FC<LobbyCardProps> = ({
                     <Text style={styles.renderBtnText}>Render</Text>
                 </TouchableOpacity>
 
+                {onShare && (
+                    <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel={`Share LazarTrack link for ${lobby.name}`}
+                        hitSlop={{ top: 5, bottom: 5, left: 3, right: 3 }}
+                        style={[styles.iconBtn, styles.shareBtn]}
+                        onPress={() => onShare(lobby)}
+                    >
+                        <Image
+                            source={require('../../../assets/lazartrack.png')}
+                            style={styles.lazarTrackLogo}
+                            resizeMode="contain"
+                            accessible={false}
+                        />
+                    </TouchableOpacity>
+                )}
                 <View style={styles.settingsBtnWrapper}>
                     <TouchableOpacity
                         ref={menuBtnRef}
+                        accessibilityRole="button"
+                        accessibilityLabel="More lobby actions"
+                        accessibilityState={{ expanded: isOpen }}
+                        hitSlop={{ top: 5, bottom: 5, left: 3, right: 3 }}
                         style={[
-                            styles.settingsIconBtn, 
+                            styles.iconBtn,
                             isOpen && styles.settingsIconBtnActive
                         ]}
                         onPress={handleSettingsPress}
                     >
-                        <Settings size={18} color={Theme.colors.textSecondary} />
+                        <EllipsisVertical size={21} strokeWidth={2.5} color={Theme.colors.textSecondary} />
                     </TouchableOpacity>
 
                     {/* Render dropdown in a Modal so it floats above the nav bar */}
@@ -224,15 +246,6 @@ const LobbyCard: React.FC<LobbyCardProps> = ({
                                     <Text style={styles.dropdownText}>Edit</Text>
                                 </TouchableOpacity>
                                 <View style={styles.dropdownDivider} />
-                                {onShare && (
-                                    <>
-                                        <TouchableOpacity style={styles.dropdownItem} onPress={() => { setIsOpen(false); toggleSettings(null); onShare(lobby); }}>
-                                            <Share2 size={16} color={Theme.colors.accent} />
-                                            <Text style={[styles.dropdownText, { color: Theme.colors.accent }]}>Share</Text>
-                                        </TouchableOpacity>
-                                        <View style={styles.dropdownDivider} />
-                                    </>
-                                )}
                                 <TouchableOpacity style={styles.dropdownItem} onPress={() => { setIsOpen(false); toggleSettings(null); onDelete(lobby); }}>
                                     <Trash2 size={16} color={Theme.colors.danger} />
                                     <Text style={[styles.dropdownText, { color: Theme.colors.danger }]}>Delete</Text>
@@ -266,6 +279,9 @@ const styles = StyleSheet.create({
         elevation: 3,
         position: 'relative',
         // overflow: 'hidden' intentionally removed — it clips the settings dropdown.
+    },
+    compactCard: {
+        paddingHorizontal: 9,
     },
     lobbyCardProcessing: {
         opacity: 0.7,
@@ -368,11 +384,14 @@ const styles = StyleSheet.create({
     },
     lobbyCardFooter: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
         alignItems: 'center',
-        gap: 10,
+        gap: 6,
     },
     calculateBtn: {
-        flex: 1,
+        flexGrow: 1,
+        minHeight: 38,
+        paddingHorizontal: 3,
         backgroundColor: '#3b82f6',
         paddingVertical: 10,
         borderRadius: 20,
@@ -390,7 +409,9 @@ const styles = StyleSheet.create({
         fontFamily: Theme.fonts.outfit.bold,
     },
     renderBtn: {
-        flex: 1,
+        flexGrow: 1,
+        minHeight: 38,
+        paddingHorizontal: 3,
         backgroundColor: '#f1f5f9',
         paddingVertical: 10,
         borderRadius: 20,
@@ -405,7 +426,7 @@ const styles = StyleSheet.create({
     settingsBtnWrapper: {
         position: 'relative',
     },
-    settingsIconBtn: {
+    iconBtn: {
         width: 38,
         height: 38,
         borderRadius: 10,
@@ -414,6 +435,14 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         borderWidth: 1,
         borderColor: Theme.colors.border,
+    },
+    shareBtn: {
+        backgroundColor: '#EAF3FF',
+        borderColor: '#C6DEFF',
+    },
+    lazarTrackLogo: {
+        width: 28,
+        height: 28,
     },
     settingsIconBtnActive: {
         backgroundColor: Theme.colors.border,

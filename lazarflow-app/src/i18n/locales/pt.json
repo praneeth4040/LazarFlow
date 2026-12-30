@@ -72,8 +72,8 @@
     "manageBilling": "Gerir Faturação",
     "planDetails": "Detalhes do plano e faturas",
     "community": "COMUNIDADE",
-    "partnership": "Parceria",
-    "collabRewards": "Colaborações e recompensas",
+    "partnership": "Colabore connosco",
+    "customDesign": "Pedir um design personalizado",
     "support": "SUPORTE",
     "legalSupport": "Jurídico e Suporte",
     "termsHelp": "Termos de serviço e centro de ajuda",
@@ -87,6 +87,11 @@
     "portuguese": "Português"
   },
   "results": {
+    "matchingTeams": "A identificar equipas",
+    "preparingResults": "A preparar resultados",
+    "stayHint": "Mantenha este ecrã aberto até os resultados estarem prontos.",
+    "backgroundHint": "Pode sair deste ecrã e consultar as notificações mais tarde.",
+    "continueBackground": "Continuar em segundo plano",
     "lexiViewAi": "LexiView AI",
     "manual": "Manual",
     "matchEntriesCount": "Entradas de Partida ({{count}})",

@@ -1,55 +1,50 @@
-import React, { useState } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { memo, useState } from 'react';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AD_UNIT_IDS, AD_PLACEMENTS } from '../config/adConfig';
 
-// react-native-google-mobile-ads requires a custom native build — not in Expo Go.
-let BannerAd: any = null;
-let BannerAdSize: any = null;
+let ads: typeof import('react-native-google-mobile-ads') | undefined;
 try {
-  const ads = require('react-native-google-mobile-ads');
-  BannerAd = ads.BannerAd;
-  BannerAdSize = ads.BannerAdSize;
-} catch (_) {
-  // Expo Go — silently skip
+  ads = require('react-native-google-mobile-ads');
+} catch {
+  // Expo Go has no native ads module.
 }
 
-/**
- * Banner ad shown in the AI processing waiting screen.
- * Render this while aiPhase === 'queued' or processingLobby === true.
- * Collapses to zero height if the ad fails to load or in Expo Go.
- */
-const AIProcessingBannerAd: React.FC = () => {
-  const [adLoaded, setAdLoaded] = useState(false);
+const requestOptions = { requestNonPersonalizedAdsOnly: true };
 
-  if (!AD_PLACEMENTS.AI_PROCESSING_BANNER.enabled) return null;
-  if (!BannerAd) return null; // Expo Go
+// Keep one native banner mounted as progress and job phases change.
+function AIProcessingBannerAd() {
+  const [failed, setFailed] = useState(false);
+  const focused = useIsFocused();
+  const { width } = useWindowDimensions();
+  const { left, right } = useSafeAreaInsets();
 
+  if (!ads || !AD_PLACEMENTS.AI_PROCESSING_BANNER.enabled || !focused || failed) return null;
+  if (width - left - right < 320 || (!__DEV__ && Platform.OS !== 'android')) return null;
+
+  const { BannerAd, BannerAdSize, TestIds } = ads;
   return (
-    <View style={[styles.container, !adLoaded && styles.hidden]}>
+    <View style={styles.container}>
       <BannerAd
-        unitId={AD_UNIT_IDS.AI_PROCESSING_BANNER}
+        unitId={__DEV__ ? TestIds.BANNER : AD_UNIT_IDS.AI_PROCESSING_BANNER}
         size={BannerAdSize.BANNER}
-        requestOptions={{ requestNonPersonalizedAdsOnly: false }}
-        onAdLoaded={() => setAdLoaded(true)}
-        onAdFailedToLoad={(error: any) => {
-          console.warn('📢 AI processing banner failed to load:', error?.message);
-          setAdLoaded(false);
-        }}
+        requestOptions={requestOptions}
+        onAdFailedToLoad={() => setFailed(true)}
       />
     </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
-    marginTop: 12,
-  },
-  hidden: {
-    height: 0,
-    overflow: 'hidden',
-    marginTop: 0,
+    justifyContent: 'center',
+    minHeight: 74,
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#DFEAFA',
   },
 });
 
-export default AIProcessingBannerAd;
+export default memo(AIProcessingBannerAd);

@@ -11,52 +11,8 @@ import { supabase } from './supabaseClient';
 // so a local .env can never leak into a production/OTA bundle.
 const BASE_URL = (__DEV__ && process.env.EXPO_PUBLIC_API_URL) || 'https://lazarflow-backend-production-904249234907.asia-south1.run.app';
 
-/**
- * Decode a response payload that axios left as raw binary — requests with
- * `responseType: 'arraybuffer'` (e.g. image renders) keep their ERROR
- * bodies as ArrayBuffers instead of parsed JSON.
- */
-const decodeBinaryBody = (data) => {
-    if (typeof ArrayBuffer === 'undefined') return null;
-    const isBinary = data instanceof ArrayBuffer || ArrayBuffer.isView(data);
-    if (!isBinary) return data;
-    try {
-        const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
-        let text;
-        if (typeof TextDecoder !== 'undefined') {
-            text = new TextDecoder('utf-8').decode(bytes);
-        } else {
-            // Fallback: byte-wise decode (multibyte UTF-8 punctuation may be
-            // mangled, but the message stays readable).
-            text = '';
-            for (let i = 0; i < bytes.length; i++) text += String.fromCharCode(bytes[i]);
-        }
-        try { return JSON.parse(text); } catch { return text; }
-    } catch {
-        return null;
-    }
-};
+export { extractApiErrorMessage } from './userMessages';
 
-/**
- * Extract a human-readable message from a backend/axios error.
- * Backend error bodies are `{"detail": ...}` where detail is either
- * `{message, code}` (our standard), a plain string (legacy), or a Pydantic
- * validation array (422s).
- */
-export const extractApiErrorMessage = (err, fallback = 'Something went wrong. Please try again.') => {
-    const payload = decodeBinaryBody(err?.response?.data);
-    const detail = payload?.detail !== undefined ? payload.detail : (typeof payload === 'string' ? payload : err?.response?.data?.detail);
-    if (typeof detail === 'string' && detail.trim()) return detail;
-    if (detail && typeof detail === 'object') {
-        if (typeof detail.message === 'string' && detail.message.trim()) return detail.message;
-        if (Array.isArray(detail)) {
-            const first = detail[0];
-            if (first?.msg) return `${first.msg}${first.loc ? ` (${first.loc.join('.')})` : ''}`;
-        }
-    }
-    if (typeof err?.message === 'string' && err.message.trim()) return err.message;
-    return fallback;
-};
 const MAX_RETRIES = 3;
 const RETRY_DELAY = 1000;
 
@@ -126,8 +82,6 @@ authEvents.on('SIGNED_OUT', () => {
 // ── Request interceptor ───────────────────────────────────────────────────────
 apiClient.interceptors.request.use(
     async (config) => {
-        config.metadata = { _requestStart: Date.now() };
-
         try {
             // Bootstrap from AsyncStorage on first request only
             if (!cachedToken) {
@@ -153,7 +107,6 @@ apiClient.interceptors.request.use(
             ) {
                 const timeToExpiry = parseInt(cachedExpiry) - Date.now();
                 if (timeToExpiry < 60_000) {
-                    console.log(`🕒 Token ${timeToExpiry < 0 ? 'expired' : 'expiring soon'}, proactive refresh…`);
                     isRefreshing = true;
                     try {
                         const { authService } = require('./authService');
@@ -169,7 +122,6 @@ apiClient.interceptors.request.use(
                         }
                     } catch (e) {
                         // Proactive refresh failed — let the response interceptor handle it
-                        console.warn('🕒 Proactive refresh failed:', e.message);
                         processQueue(e, null);
                     } finally {
                         isRefreshing = false;
@@ -191,7 +143,6 @@ apiClient.interceptors.request.use(
                 config.headers['X-Session-Token'] = sessionToken;
             }
         } catch (error) {
-            console.error('❌ Request interceptor error:', error.message);
         }
 
         return config;
@@ -201,15 +152,7 @@ apiClient.interceptors.request.use(
 
 // ── Response interceptor ──────────────────────────────────────────────────────
 apiClient.interceptors.response.use(
-    (response) => {
-        const ms = response.config?.metadata?._requestStart
-            ? Date.now() - response.config.metadata._requestStart
-            : null;
-        const timing = ms != null ? ` (${ms}ms)` : '';
-        const icon = response.status < 300 ? '✅' : '⚠️';
-        console.log(`${icon} [CLIENT] ${response.config?.method?.toUpperCase()} ${response.config?.url} → ${response.status}${timing}`);
-        return response;
-    },
+    (response) => response,
     async (error) => {
         const originalRequest = error.config;
         const detailRaw = error.response?.data?.detail;
@@ -227,16 +170,8 @@ apiClient.interceptors.response.use(
 
         // ── SESSION_INVALIDATED — force logout immediately ─────────────────────
         if (error.response?.status === 401 && errorCode === 'SESSION_INVALIDATED') {
-            console.error('🔒 SESSION_INVALIDATED — logging out.');
             authEvents.emit('SESSION_INVALIDATED');
             authEvents.emit('SIGNED_OUT');
-            return Promise.reject(error);
-        }
-
-        // ── 402 Payment Required — emit event for UI to react ─────────────────
-        if (error.response?.status === 402) {
-            console.warn('💳 402 Payment Required — out of credits.');
-            authEvents.emit('PAYMENT_REQUIRED', { url: originalRequest?.url });
             return Promise.reject(error);
         }
 
@@ -265,7 +200,6 @@ apiClient.interceptors.response.use(
 
             try {
                 const { authService } = require('./authService');
-                console.log('🔄 Token expired, attempting silent refresh…');
                 const result = await authService.refreshToken();
                 const newToken =
                     result?.session?.access_token ||
@@ -273,12 +207,10 @@ apiClient.interceptors.response.use(
 
                 if (!newToken) throw new Error('No new token received after refresh');
 
-                apiClient.defaults.headers.common.Authorization = `Bearer ${newToken}`;
                 originalRequest.headers.Authorization = `Bearer ${newToken}`;
                 processQueue(null, newToken);
                 return apiClient(originalRequest);
             } catch (refreshError) {
-                console.error('❌ Silent refresh failed:', refreshError.message);
                 processQueue(refreshError, null);
                 // Only sign out when the refresh itself explicitly says the session
                 // is dead (400 / invalid token) — not for network errors.
@@ -290,7 +222,6 @@ apiClient.interceptors.response.use(
                     msg.includes('token expired') ||
                     msg.includes('no refresh token');
                 if (isHardFailure) {
-                    console.log('🚪 Hard auth failure — signing out.');
                     authEvents.emit('SIGNED_OUT');
                 }
                 return Promise.reject(refreshError);
@@ -301,25 +232,8 @@ apiClient.interceptors.response.use(
 
         // ── Hard auth errors — sign out immediately ────────────────────────────
         if (errorCode === 'AUTH_INVALID_TOKEN' || errorCode === 'AUTH_REFRESH_FAILED') {
-            console.error(`🚨 Critical auth error: ${errorCode} — signing out.`);
             authEvents.emit('SIGNED_OUT');
             return Promise.reject(error);
-        }
-
-        // ── Logging ────────────────────────────────────────────────────────────
-        if (error.response) {
-            const ms = originalRequest?.metadata?._requestStart
-                ? Date.now() - originalRequest.metadata._requestStart
-                : null;
-            const timing = ms != null ? ` (${ms}ms)` : '';
-            console.error(`❌ [CLIENT] ${originalRequest?.method?.toUpperCase()} ${originalRequest?.url} → ${error.response.status}${timing}`);
-            console.error('   Response Error:', error.response.data);
-        } else if (!error.response) {
-            const ms = originalRequest?.metadata?._requestStart
-                ? Date.now() - originalRequest.metadata._requestStart
-                : null;
-            const timing = ms != null ? ` (${ms}ms)` : '';
-            console.error(`❌ [CLIENT] ${originalRequest?.method?.toUpperCase()} ${originalRequest?.url} → NETWORK ERROR${timing}`);
         }
 
         // ── Retry transient failures on GET requests ───────────────────────────
@@ -335,7 +249,6 @@ apiClient.interceptors.response.use(
             originalRequest._retryCount = originalRequest._retryCount || 0;
             if (originalRequest._retryCount < MAX_RETRIES) {
                 originalRequest._retryCount += 1;
-                console.log(`🔄 Retrying (${originalRequest._retryCount}/${MAX_RETRIES}): ${originalRequest.url}`);
                 await new Promise(resolve =>
                     setTimeout(resolve, RETRY_DELAY * originalRequest._retryCount)
                 );

@@ -1,4 +1,4 @@
-import React, { createContext, useEffect, useReducer } from 'react';
+import React, { createContext, useEffect, useReducer, useRef } from 'react';
 import { authService } from '../lib/authService';
 import { authEvents } from '../lib/authEvents';
 import { userReducer, initialState, USER_ACTIONS } from './userReducer';
@@ -8,11 +8,14 @@ export const UserContext = createContext();
 export const UserProvider = ({ children }) => {
     const [state, dispatch] = useReducer(userReducer, initialState);
 
+    // Discard profile responses that arrive after logout or an account switch.
+    const requestId = useRef(0);
     const initUser = async () => {
+        const current = ++requestId.current;
         try {
-            console.log('🔐 UserContext: Initializing user from getMe()...');
             dispatch({ type: USER_ACTIONS.SET_LOADING, payload: true });
             const userData = await authService.getMe();
+            if (current !== requestId.current) return;
             
             if (userData) {
                 // Store only essential data in context
@@ -34,14 +37,13 @@ export const UserProvider = ({ children }) => {
                     themes_count: userData.themes_count || userData.themes?.length || 0,
                     flux_balance: userData.flux_balance || 0
                 };
-                console.log('✅ UserContext: User loaded:', safeUser.id);
                 dispatch({ type: USER_ACTIONS.SET_USER, payload: safeUser });
             } else {
                 dispatch({ type: USER_ACTIONS.CLEAR_USER });
             }
         } catch (err) {
-            console.error('❌ UserContext: Failed to initialize user session:', err.message);
-            dispatch({ type: USER_ACTIONS.SET_ERROR, payload: err });
+            if (current !== requestId.current) return;
+            dispatch({ type: USER_ACTIONS.SET_ERROR, payload: 'Could not load your profile.' });
         }
     };
 
@@ -49,19 +51,19 @@ export const UserProvider = ({ children }) => {
         initUser();
 
         // Listen for auth events
-        const unsubscribeSignIn = authEvents.on('SIGNED_IN', async (data) => {
-            console.log('🔐 UserContext: SIGNED_IN event received. Fetching fresh user data...');
+        const unsubscribeSignIn = authEvents.on('SIGNED_IN', async () => {
+            dispatch({ type: USER_ACTIONS.CLEAR_USER });
             // Always fetch fresh data from /auth/me to ensure consistency
             await initUser();
         });
 
         const unsubscribeSignOut = authEvents.on('SIGNED_OUT', () => {
-            console.log('👋 UserContext: SIGNED_OUT event received. Clearing user data.');
+            requestId.current++;
             dispatch({ type: USER_ACTIONS.CLEAR_USER });
         });
 
         const unsubscribeSessionInvalidated = authEvents.on('SESSION_INVALIDATED', () => {
-            console.log('🔒 UserContext: SESSION_INVALIDATED — another device signed in.');
+            requestId.current++;
             // Alert will show before clearing user; Alert from AlertService is non-blocking
             const { CustomAlert } = require('../lib/AlertService');
             CustomAlert.alert(
@@ -80,7 +82,6 @@ export const UserProvider = ({ children }) => {
 
     // Helper function to update user after profile changes
     const refreshUser = async () => {
-        console.log('🔄 UserContext: Refreshing user data via initUser...');
         await initUser();
     };
 

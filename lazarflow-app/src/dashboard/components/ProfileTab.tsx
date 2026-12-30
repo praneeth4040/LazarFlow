@@ -1,34 +1,26 @@
+import { contactBusiness, designWhatsApp } from '../../lib/contactSupport';
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking } from 'react-native';
-import { CreditCard, Users, HelpCircle, LogOut, ChevronRight, Zap, Languages, Check, Crown } from 'lucide-react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { Users, HelpCircle, LogOut, ChevronRight, Languages, Check } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Theme } from '../../styles/theme';
-import { getTierColors } from './HomeTab';
 import { User } from '../types';
 
 interface ProfileTabProps {
     user: User | null;
-    tier: string;
-    lobbiesCreated?: number;
-    maxAILobbies?: number;
-    maxLayouts?: number;
     activeLayoutsCount?: number;
     expandedSections: Record<string, boolean>;
     toggleSection: (section: string) => void;
     handleLogout: () => void;
-    onNavigateToPlans: () => void;
     onNavigateToPrivacy: () => void;
 }
 
 const ProfileTab: React.FC<ProfileTabProps> = ({
     user,
-    tier,
-    maxLayouts,
     activeLayoutsCount,
     expandedSections,
     toggleSection,
     handleLogout,
-    onNavigateToPlans,
     onNavigateToPrivacy
 }) => {
     const { t, i18n } = useTranslation();
@@ -53,32 +45,6 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                     </View>
                 </View>
                 <Text style={styles.profileNameCustom}>{displayName}</Text>
-                {user?.subscription_expires_at && new Date(user.subscription_expires_at) > new Date() && user?.subscription_tier !== 'free' ? (
-                    <View style={[styles.balanceBadgeProfile, { backgroundColor: '#d1fae5', borderColor: '#10b981' }]}>
-                        <Crown size={14} color="#10b981" style={{ marginRight: 6 }} />
-                        <Text style={[styles.balanceTextProfile, { color: '#047857' }]}>Unlimited</Text>
-                    </View>
-                ) : (
-                    <View style={styles.balanceBadgeProfile}>
-                        <Zap size={14} color="#f59e0b" fill="#f59e0b" style={{ marginRight: 6 }} />
-                        <Text style={styles.balanceTextProfile}>{user?.flux_balance || 0} {t('profile.credits')}</Text>
-                    </View>
-                )}
-            </View>
-
-            <View style={styles.settingsSection}>
-                <Text style={styles.sectionHeaderLabel}>{t('profile.accountSubscription')}</Text>
-                
-                <TouchableOpacity style={styles.settingCard} onPress={onNavigateToPlans}>
-                    <View style={[styles.settingIconBg, { backgroundColor: '#eef2ff' }]}>
-                        <CreditCard size={20} color="#4f46e5" />
-                    </View>
-                    <View style={styles.settingTextContent}>
-                        <Text style={styles.settingTitle}>{t('profile.manageBilling')}</Text>
-                        <Text style={styles.settingSubtitle}>{t('profile.planDetails')}</Text>
-                    </View>
-                    <ChevronRight size={20} color={Theme.colors.border} />
-                </TouchableOpacity>
             </View>
 
             <View style={styles.settingsSection}>
@@ -120,23 +86,15 @@ const ProfileTab: React.FC<ProfileTabProps> = ({
                 
                 <TouchableOpacity 
                     style={[styles.settingCard, styles.communityCard]} 
-                    onPress={() => {
-                        const whatsappUrl = 'whatsapp://send?phone=919121314837&text=Hello LazarFlow, I am interested in a partnership!';
-                        Linking.canOpenURL(whatsappUrl).then(supported => {
-                            if (supported) {
-                                Linking.openURL(whatsappUrl);
-                            } else {
-                                Linking.openURL('https://wa.me/919121314837');
-                            }
-                        });
-                    }}
+                    accessibilityRole="link"
+                    onPress={() => contactBusiness('collaboration')}
                 >
                     <View style={[styles.settingIconBg, { backgroundColor: '#fff7ed' }]}>
                         <Users size={20} color="#ea580c" />
                     </View>
                     <View style={styles.settingTextContent}>
                         <Text style={styles.settingTitle}>{t('profile.partnership')}</Text>
-                        <Text style={styles.settingSubtitle}>{t('profile.collabRewards')}</Text>
+                        <Text style={styles.settingSubtitle}>WhatsApp · {designWhatsApp}</Text>
                     </View>
                     <ChevronRight size={20} color={Theme.colors.border} />
                 </TouchableOpacity>
@@ -201,22 +159,6 @@ const styles = StyleSheet.create({
         fontFamily: Theme.fonts.outfit.bold,
         color: '#0f172a',
         marginBottom: 12,
-    },
-    balanceBadgeProfile: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#fff7ed',
-        paddingHorizontal: 16,
-        paddingVertical: 8,
-        borderRadius: 20,
-        borderWidth: 1,
-        borderColor: '#ffedd5',
-    },
-    balanceTextProfile: {
-        fontSize: 13,
-        fontFamily: Theme.fonts.outfit.bold,
-        color: '#c2410c',
-        letterSpacing: 1,
     },
     settingsSection: {
         marginTop: 30,

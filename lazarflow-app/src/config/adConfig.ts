@@ -20,7 +20,7 @@ export const AD_UNIT_IDS = {
   /** Interstitial after a theme is uploaded. */
   THEME_UPLOAD_INTERSTITIAL: 'ca-app-pub-6740951357526226/7078379352',
 
-  /** Banner shown during AI job processing (queued / uploading state). */
+  /** Banner during team matching and result extraction. */
   AI_PROCESSING_BANNER: 'ca-app-pub-6740951357526226/3134003132',
 
   /** Rewarded ad — user watches 5 to earn 1 credit. */
@@ -49,9 +49,9 @@ export const AD_PLACEMENTS = {
   },
 
   EARN_CREDIT_REWARDED: {
-    /** How many ads a user must watch to earn 1 credit. */
+    // Retired with the credit store.
     adsPerCredit: 5,
     retryDelayMs: 30_000,
-    enabled: true,
+    enabled: false,
   },
 } as const;

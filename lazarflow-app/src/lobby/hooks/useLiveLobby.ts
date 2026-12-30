@@ -10,7 +10,7 @@ import { Adjustments } from './useRenderPreview';
 import { RenderTypeId, DEFAULT_RENDER_TYPE_ID } from '../../shared/domain/renderTypes';
 import { getThemeType } from '../../dashboard/types';
 
-export const useLiveLobby = (id: string, canCustomSocial: boolean) => {
+export const useLiveLobby = (id: string) => {
     const { user } = useContext(UserContext);
     const [teams, setTeams] = useState<any[]>([]);
     const [playerStats, setPlayerStats] = useState<any[]>([]);
@@ -120,7 +120,6 @@ export const useLiveLobby = (id: string, canCustomSocial: boolean) => {
 
             setTeams(sortedTeams);
         } catch (error: any) {
-            console.error('Fetch Error:', error);
             Alert.alert('Error', extractApiErrorMessage(error, 'Failed to load lobby data'));
         } finally {
             setLoading(false);
@@ -153,7 +152,6 @@ export const useLiveLobby = (id: string, canCustomSocial: boolean) => {
                 return next;
             });
         } catch (error) {
-            console.error('Error loading themes:', error);
         }
     };
 
@@ -196,7 +194,6 @@ export const useLiveLobby = (id: string, canCustomSocial: boolean) => {
                 setShowResultSheet(true);
             }
         } catch (error) {
-            console.error('Error generating table:', error);
             Alert.alert('Error', extractApiErrorMessage(error, 'Failed to generate results table. Please try again.'));
         } finally {
             setIsGenerating(false);
@@ -252,7 +249,6 @@ export const useLiveLobby = (id: string, canCustomSocial: boolean) => {
                 setShowAdjustmentSheet(true);
             }
         } catch (error) {
-            console.error('Error rendering:', error);
             Alert.alert('Error', extractApiErrorMessage(error, 'Failed to render. Please try again.'));
         } finally {
             setIsGenerating(false);
@@ -273,7 +269,6 @@ export const useLiveLobby = (id: string, canCustomSocial: boolean) => {
                 setShowResultSheet(true);
             }
         } catch (error) {
-            console.error('Error generating MVP image:', error);
             Alert.alert('Error', extractApiErrorMessage(error, 'Failed to generate MVP image'));
         } finally {
             setIsGenerating(false);
@@ -302,7 +297,6 @@ export const useLiveLobby = (id: string, canCustomSocial: boolean) => {
                 }
             }
         } catch (error) {
-            console.error('Logo upload error:', error);
             Alert.alert('Error', extractApiErrorMessage(error, 'Failed to upload logo'));
         } finally {
             setSaving(false);

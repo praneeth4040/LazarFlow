@@ -72,8 +72,8 @@
     "manageBilling": "Gerenciar Cobrança",
     "planDetails": "Detalhes do plano e faturas",
     "community": "COMUNIDADE",
-    "partnership": "Parceria",
-    "collabRewards": "Colaborações e recompensas",
+    "partnership": "Colabore conosco",
+    "customDesign": "Solicitar um design personalizado",
     "support": "SUPORTE",
     "legalSupport": "Jurídico e Suporte",
     "termsHelp": "Termos de serviço e central de ajuda",
@@ -87,6 +87,11 @@
     "portuguese": "Português"
   },
   "results": {
+    "matchingTeams": "Identificando equipes",
+    "preparingResults": "Preparando resultados",
+    "stayHint": "Mantenha esta tela aberta até que os resultados estejam prontos.",
+    "backgroundHint": "Você pode sair desta tela e conferir as notificações depois.",
+    "continueBackground": "Continuar em segundo plano",
     "lexiViewAi": "LexiView AI",
     "manual": "Manual",
     "matchEntriesCount": "Entradas de Partida ({{count}})",

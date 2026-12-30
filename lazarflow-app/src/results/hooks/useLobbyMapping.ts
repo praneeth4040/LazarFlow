@@ -1,4 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
+import { Platform } from 'react-native';
+import { separateLobbyImages } from '../services/lobbySeparator';
+import { scanLobbyCards } from '../services/lobbyRuntime';
 import { extractApiErrorMessage } from '../../lib/apiClient';
 import * as ImagePicker from 'expo-image-picker';
 import { lobbyRepository } from '../../shared/infrastructure/repositories/LobbyRepository';
@@ -7,7 +10,7 @@ import { submitProcessLobbyJob } from '../../lib/dataService';
 import { useOcrJobs } from '../../context/OcrJobContext';
 import { ProcessedSlot, LobbyData } from '../types';
 
-export type LobbyProcessPhase = 'idle' | 'uploading' | 'queued' | 'done' | 'error';
+export type LobbyProcessPhase = 'idle' | 'scanning' | 'uploading' | 'queued' | 'done' | 'error';
 
 export const useLobbyMapping = (lobby: LobbyData, teams: any[], fetchLobbyData: () => void) => {
   const ocrJobCtx = useOcrJobs();
@@ -18,8 +21,12 @@ export const useLobbyMapping = (lobby: LobbyData, teams: any[], fetchLobbyData: 
   const [showSlotMapping, setShowSlotMapping] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
+  const [lobbyProgress, setLobbyProgress] = useState(0);
+  const localLobby = (Platform.OS === 'android' || Platform.OS === 'ios') && (lobby?.game || 'freeFire').toLowerCase().replace(/ /g, '') === 'freefire';
+  const scanning = useRef(false);
+
   /** Convenience boolean kept for any remaining callers */
-  const processingLobby = lobbyPhase === 'uploading' || lobbyPhase === 'queued';
+  const processingLobby = lobbyPhase === 'scanning' || lobbyPhase === 'uploading' || lobbyPhase === 'queued';
 
   // Always keep a fresh reference to teams so the effect never captures a stale empty array
   const teamsRef = useRef(teams);
@@ -30,7 +37,8 @@ export const useLobbyMapping = (lobby: LobbyData, teams: any[], fetchLobbyData: 
 
   // ── Watch context for process_lobby job completion ────────────────────────
   useEffect(() => {
-    if (!lobby?.id) return;
+    // Other jobs can refresh while these images are still uploading.
+    if (!lobby?.id || scanning.current || lobbyPhase === 'uploading') return;
     const job = ocrJobCtx.jobs.find(
       j => j.lobbyId === lobby.id && j.jobType === 'process_lobby',
     );
@@ -91,6 +99,13 @@ export const useLobbyMapping = (lobby: LobbyData, teams: any[], fetchLobbyData: 
       setProcessedSlots(formattedSlots);
       setLobbyPhase('done');
       setShowSlotMapping(true);
+      if (job.result?.expected) {
+        const warning = formattedSlots.length < job.result.expected
+          ? ' Some cards were missing, unreadable or repeated.' : '';
+        Alert.alert('On-device scan complete',
+          `Found ${formattedSlots.length} slots.${warning} Check team assignments and player names before saving.`);
+        return;
+      }
       Alert.alert(
         'Lobby Processed',
         `Successfully identified ${formattedSlots.length} slots. You can now map them to teams.`,
@@ -102,7 +117,7 @@ export const useLobbyMapping = (lobby: LobbyData, teams: any[], fetchLobbyData: 
       setLobbyPhase('error');
       Alert.alert(
         'Error',
-        job.error ?? 'Failed to process lobby screenshots. Please try again.',
+        'We couldn’t match the teams. Try a clearer screenshot or assign teams manually.',
       );
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -112,7 +127,7 @@ export const useLobbyMapping = (lobby: LobbyData, teams: any[], fetchLobbyData: 
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsMultipleSelection: true,
-      quality: 0.8,
+      quality: localLobby ? 1 : 0.8,
     });
 
     if (!result.canceled) {
@@ -130,10 +145,37 @@ export const useLobbyMapping = (lobby: LobbyData, teams: any[], fetchLobbyData: 
       return;
     }
 
+    if (processingLobby || scanning.current || !lobby?.id) return;
+    if (localLobby) {
+      scanning.current = true;
+      setLobbyProgress(0);
+      setLobbyPhase('uploading');
+      let separated = false;
+      try {
+        const urls = await separateLobbyImages(lobbyImages);
+        separated = true;
+        setLobbyPhase('scanning');
+        const slots = await scanLobbyCards(urls, setLobbyProgress);
+        scanning.current = false;
+        ocrJobCtx.saveLobbyScan(lobby.id, lobby.name ?? 'Lobby', slots, lobbyImages.length * 4);
+      } catch {
+        setLobbyPhase('error');
+        Alert.alert('Could not scan lobby',
+          separated
+            ? 'Could not read the team cards. Try clearer screenshots or assign teams manually.'
+            : 'Could not separate the screenshots. Check your connection and try full lobby screenshots.');
+      } finally {
+        scanning.current = false;
+      }
+      return;
+    }
+
     try {
       // 1. Submit job — returns instantly (HTTP 202)
       setLobbyPhase('uploading');
       const { job_id } = await submitProcessLobbyJob(lobby.id, lobbyImages);
+
+      if (!job_id) throw new Error();
 
       // 2. Hand off to global context — polling continues even if user navigates away
       ocrJobCtx.startJob({
@@ -146,11 +188,10 @@ export const useLobbyMapping = (lobby: LobbyData, teams: any[], fetchLobbyData: 
       setLobbyPhase('queued');
       // The useEffect above will react when the context job transitions to done/failed
     } catch (err: any) {
-      console.error('Lobby Process Error:', err);
       setLobbyPhase('error');
       Alert.alert(
         'Error',
-        err?.message ?? 'Failed to process lobby screenshots. Please try again or use manual mode.',
+        extractApiErrorMessage(err, 'Try a clearer screenshot or assign teams manually.'),
       );
     }
   };
@@ -163,35 +204,40 @@ export const useLobbyMapping = (lobby: LobbyData, teams: any[], fetchLobbyData: 
   };
 
   const handleUpdatePlayerName = (slotIndex: number, playerIndex: number, newName: string) => {
-    const updatedSlots = [...processedSlots];
-    if (updatedSlots[slotIndex] && updatedSlots[slotIndex].players) {
-        updatedSlots[slotIndex].players[playerIndex] = newName;
-        setProcessedSlots(updatedSlots);
-    }
+    setProcessedSlots(current => current.map((slot, i) => i !== slotIndex ? slot : {
+      ...slot, players: slot.players.map((name, j) => j === playerIndex ? newName : name),
+    }));
   };
 
   const handleSaveSlotMappings = async () => {
     setSubmitting(true);
     try {
       const updates = [];
+      const teamIds = new Set<string>();
       for (const slot of processedSlots) {
-        if (slot.mappedTeamId) {
-          const structuredMembers = (slot.players || []).map((p: string) => ({
-            name: String(p),
-            kills: 0,
-            wwcd: 0,
-            matches_played: 0
-          }));
-
-          updates.push({
-            id: slot.mappedTeamId,
-            members: structuredMembers
-          });
+        if (!slot.mappedTeamId) continue;
+        const names = slot.players.map(name => name?.trim()).filter(Boolean);
+        if (!names.length) continue;
+        if (teamIds.has(slot.mappedTeamId)) {
+          Alert.alert('Check mappings', 'Assign each team to only one slot.');
+          return;
         }
+        teamIds.add(slot.mappedTeamId);
+        updates.push({
+          id: slot.mappedTeamId,
+          members: names.map(name => ({ name, kills: 0, wwcd: 0, matches_played: 0 })),
+        });
+      }
+      if (!updates.length) {
+        Alert.alert('Check mappings', 'Map at least one team with a player name.');
+        return;
       }
 
-      if (updates.length > 0) {
-        await lobbyRepository.batchUpdateTeamMembers(lobby.id, updates);
+      const saved = await lobbyRepository.batchUpdateTeamMembers(lobby.id, updates);
+      const savedIds = new Set(Array.isArray(saved) ? saved.map(team => team.id) : []);
+      if (updates.some(team => !savedIds.has(team.id))) {
+        Alert.alert('Check mappings', 'Some teams could not be saved. Review the mappings and try again.');
+        return;
       }
 
       const currentStatus = (lobby as any).status?.toLowerCase() || '';
@@ -199,15 +245,14 @@ export const useLobbyMapping = (lobby: LobbyData, teams: any[], fetchLobbyData: 
         try {
           await lobbyRepository.updateLobby(lobby.id, { status: 'active' });
         } catch (statusErr: any) {
-          console.warn('⚠️ Failed to auto-transition lobby status:', statusErr?.response?.data || statusErr.message);
         }
       }
 
-      Alert.alert('Success', 'Lobby process complete and status updated!');
+      Alert.alert('Success', 'Team mappings saved. Slots without player names were left unchanged.');
+      ocrJobCtx.clearJob(lobby.id, 'process_lobby');
       setShowSlotMapping(false);
       if (fetchLobbyData) fetchLobbyData();
     } catch (err) {
-      console.error('Error saving slot mappings:', err);
       Alert.alert('Error', extractApiErrorMessage(err, 'Failed to save team member mappings'));
     } finally {
       setSubmitting(false);
@@ -216,6 +261,8 @@ export const useLobbyMapping = (lobby: LobbyData, teams: any[], fetchLobbyData: 
 
   return {
     lobbyImages,
+    localLobby,
+    lobbyProgress,
     // Phase-aware fields
     lobbyPhase,
     lobbyJobStatus,

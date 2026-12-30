@@ -90,7 +90,6 @@ export const ScheduleFormSheet: React.FC<ScheduleFormSheetProps> = ({ visible, o
         try {
             await AsyncStorage.setItem(storageKey(lobbyId), JSON.stringify({ __use24Hour: use24Hour, ...values }));
         } catch (err) {
-            console.warn('Could not persist schedule details:', err);
         }
         onSave(values);
         setSaving(false);

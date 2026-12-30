@@ -50,11 +50,6 @@ export const getThemeType = (theme: Theme): RenderTypeId =>
     theme?.type ?? DEFAULT_RENDER_TYPE_ID;
 
 export interface DashboardTabProps {
-    user: User | null;
-    tier: string;
-    lobbiesCreated?: number;
-    maxAILobbies?: number;
-    maxLayouts?: number;
     activeSettingsId: string | null;
     toggleSettings: (id: string | null) => void;
 }

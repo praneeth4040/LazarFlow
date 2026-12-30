@@ -124,7 +124,6 @@ export const prepareDesFile = async (uri: string, fallbackName?: string): Promis
         return { name, size: 0, uri: dest };
     } catch (err) {
         if (err instanceof DesImportError) throw err;
-        console.warn('📎 [desImport] Could not read design file:', err);
         throw new DesImportError('READ_FAILED', 'Could not read the selected design file');
     }
 };
@@ -161,7 +160,7 @@ const buildFormData = (file: DesFileInfo, fields: Record<string, string>): FormD
     const formData = new FormData();
     formData.append('file', {
         uri: file.uri,
-        name: file.name,
+        name: 'design.des',
         type: 'application/octet-stream',
     } as any);
     Object.entries(fields).forEach(([k, v]) => formData.append(k, v));
@@ -183,7 +182,6 @@ const withTransportRetry = async <T>(fn: () => Promise<T>): Promise<T> => {
     } catch (err: any) {
         const msg = `${err?.message || ''}`.toLowerCase();
         if (!err?.response && msg.includes('network')) {
-            console.warn('📎 [desImport] Transport failure on reused socket — retrying once…');
             await new Promise(r => setTimeout(r, 400));
             return await fn();
         }
@@ -213,7 +211,6 @@ export const previewDesImport = async (file: DesFileInfo, name?: string): Promis
             preview: data.preview || null,
         };
     } catch (err) {
-        console.warn('📎 [desImport] Preview failed:', err?.response?.data || err);
         throw mapDesApiError(err, 'INVALID_DES_FILE');
     }
 };
@@ -248,7 +245,6 @@ export const confirmDesImport = async (
         };
     } catch (err) {
         if (err instanceof DesImportError) throw err;
-        console.warn('📎 [desImport] Import failed:', err?.response?.data || err);
         throw mapDesApiError(err, 'IMPORT_FAILED');
     }
 };

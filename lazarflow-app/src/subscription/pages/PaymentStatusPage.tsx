@@ -1,5 +1,6 @@
+import { contactSupport } from '../../lib/contactSupport';
 import React, { useEffect, useContext } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView, StatusBar, BackHandler, Linking } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView, StatusBar, BackHandler } from 'react-native';
 import { CheckCircle, XCircle, Home, RefreshCcw } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Theme } from '../../styles/theme';
@@ -11,7 +12,7 @@ interface PaymentStatusPageProps {
 }
 
 export const PaymentStatusPage: React.FC<PaymentStatusPageProps> = ({ route, navigation }) => {
-    const { status, orderId, message, planName, showWhatsApp } = route.params || {};
+    const { status, orderId, planName, showWhatsApp } = route.params || {};
     const isSuccess = status === 'success';
     const isCancelled = status === 'cancelled';
     const { refreshUser } = useContext(UserContext);
@@ -38,28 +39,11 @@ export const PaymentStatusPage: React.FC<PaymentStatusPageProps> = ({ route, nav
         return () => backHandler.remove();
     }, [navigation]);
 
-    // Format clean readable error text
-    const displayMessage = React.useMemo(() => {
-        if (isSuccess) {
-            return `Congratulations! You have successfully subscribed to the ${planName || 'Premium'} plan.`;
-        }
-        if (isCancelled) {
-            return message || 'Payment was cancelled. No charges were made to your account.';
-        }
-        if (!message) {
-            return 'Something went wrong while processing your payment. Please try again or reach out to support if amount was deducted.';
-        }
-
-        // Clean out any raw json if still present
-        let clean = typeof message === 'string' ? message : JSON.stringify(message);
-        if (clean.startsWith('{') && clean.endsWith('}')) {
-            try {
-                const parsed = JSON.parse(clean);
-                clean = parsed.error?.description || parsed.description || parsed.message || clean;
-            } catch (_) {}
-        }
-        return clean;
-    }, [isSuccess, isCancelled, message, planName]);
+    const displayMessage = isSuccess
+        ? `Your purchase of ${planName || 'Premium'} is complete.`
+        : isCancelled
+            ? 'Your payment was cancelled.'
+            : 'We could not confirm your payment. Check your payment history before trying again. If you were charged, contact support.';
 
     return (
         <SafeAreaView style={styles.container}>
@@ -134,9 +118,9 @@ export const PaymentStatusPage: React.FC<PaymentStatusPageProps> = ({ route, nav
                             {showWhatsApp && (
                                 <TouchableOpacity 
                                     style={[styles.secondaryButton, { borderColor: '#25D366' }]}
-                                    onPress={() => Linking.openURL('https://wa.me/+919121314837')}
+                                    onPress={() => contactSupport('Payment enquiry')}
                                 >
-                                    <Text style={[styles.secondaryButtonText, { color: '#25D366' }]}>Contact Support (WhatsApp)</Text>
+                                    <Text style={[styles.secondaryButtonText, { color: '#25D366' }]}>Contact Support</Text>
                                 </TouchableOpacity>
                             )}
 

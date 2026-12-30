@@ -5,7 +5,6 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Layout, Palette, ArrowLeft, Info, Play, AlertCircle, CheckCircle2, Pencil, ChevronDown } from 'lucide-react-native';
 
 import { Theme } from '../../styles/theme';
-import { useSubscription } from '../../hooks/useSubscription';
 import { DesignThemeCard } from '../../dashboard/components/ThemeCards';
 import { ResultsBottomSheet } from '../components/ResultsBottomSheet';
 import { AdjustmentPreviewSheet } from '../components/AdjustmentPreviewSheet';
@@ -14,7 +13,6 @@ import { useLiveLobby } from '../hooks/useLiveLobby';
 import { RENDER_TYPES, getRenderType, RenderTypeId } from '../../shared/domain/renderTypes';
 
 export const LiveLobbyPage = ({ route, navigation }: any) => {
-    const { canCustomSocial } = useSubscription();
     const { id } = route?.params || {};
 
     const {
@@ -27,7 +25,7 @@ export const LiveLobbyPage = ({ route, navigation }: any) => {
         renderedImageUri,
         matches, selectedMatchNumber, selectMatch, loadMatches,
         fetchLobbyData, loadThemes, openAdjustmentSheet,
-    } = useLiveLobby(id, canCustomSocial);
+    } = useLiveLobby(id);
 
     const [showScheduleForm, setShowScheduleForm] = useState(false);
     const [scheduleValues, setScheduleValues] = useState<Record<string, string> | null>(null);

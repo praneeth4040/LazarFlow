@@ -44,7 +44,6 @@ export const useDashboard = (user: User | null, refreshUser?: () => void) => {
             setLobbies(activeData);
             setPastLobbies(pastData);
         } catch (error) {
-            console.error('Error fetching lobbies:', error);
         } finally {
             setLoading(false);
             setRefreshing(false);
@@ -57,7 +56,6 @@ export const useDashboard = (user: User | null, refreshUser?: () => void) => {
             const data = await DashboardRepository.fetchUserThemes(user.id, forceRefresh);
             setUserThemesList(data || []);
         } catch (error) {
-            console.error('Error fetching themes:', error);
         }
     }, [user?.id]);
 
@@ -67,7 +65,6 @@ export const useDashboard = (user: User | null, refreshUser?: () => void) => {
             const themes = await DashboardRepository.fetchCommunityDesigns();
             setCommunityThemesList(themes);
         } catch (error) {
-            console.error('Error fetching community themes:', error);
         } finally {
             setLoadingCommunity(false);
         }

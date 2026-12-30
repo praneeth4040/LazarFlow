@@ -112,7 +112,7 @@ const PromoOfferPage = ({ navigation }: any) => {
         await refreshUser();
       }
 
-      const message = res?.data?.message || 'Your free 1-week premium subscription has been activated!';
+      const message = 'Your free 1-week premium subscription has been activated!';
       Alert.alert('Offer Claimed! 🎉', message, [
         {
           text: 'Awesome',

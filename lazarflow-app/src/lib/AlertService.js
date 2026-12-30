@@ -1,3 +1,4 @@
+import { Alert } from 'react-native';
 import React from 'react';
 
 export const globalAlertRef = React.createRef();
@@ -7,8 +8,7 @@ export const CustomAlert = {
         if (globalAlertRef.current) {
             globalAlertRef.current.alert(title, message, buttons, options);
         } else {
-            console.warn('CustomAlert not mounted. Falling back to console.warn');
-            console.warn(title, message);
+            Alert.alert(title, message, buttons, options);
         }
     }
 };

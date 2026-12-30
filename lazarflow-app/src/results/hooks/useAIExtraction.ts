@@ -4,13 +4,9 @@ import { extractResultsFromScreenshot } from '../../lib/aiResultExtraction';
 import { extractApiErrorMessage } from '../../lib/apiClient';
 import { fuzzyMatchName } from '../../lib/aiUtils';
 import { CustomAlert as Alert } from '../../lib/AlertService';
-import { useSubscription } from '../../hooks/useSubscription';
 import { ExtractedAIResult, LobbyData } from '../types';
 
-export const useAIExtraction = (lobby: LobbyData, teams: any[], user: any, refreshUser: () => void, navigation: any) => {
-  // Subscription-aware gate: active subscribers have unlimited AI (backend
-  // enforces the same policy — see ocr.py `_has_active_subscription`).
-  const { canUseAI } = useSubscription();
+export const useAIExtraction = (lobby: LobbyData, teams: any[]) => {
   const [extracting, setExtracting] = useState(false);
   const [aiResults, setAiResults] = useState<ExtractedAIResult[]>([]);
   const [showMapping, setShowMapping] = useState(false);
@@ -18,18 +14,6 @@ export const useAIExtraction = (lobby: LobbyData, teams: any[], user: any, refre
   const [resultImages, setResultImages] = useState<ImagePicker.ImagePickerAsset[]>([]);
 
   const handlePickResultImages = async () => {
-    if (!canUseAI) {
-      Alert.alert(
-        'Insufficient Credits',
-        'You need at least 1 AI Credit to perform result extraction. Please top up your account.',
-        [
-          { text: 'Later', style: 'cancel' } as any,
-          { text: 'Store', onPress: () => navigation.navigate('SubscriptionPlans') } as any
-        ]
-      );
-      return;
-    }
-
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsMultipleSelection: true,
@@ -46,18 +30,6 @@ export const useAIExtraction = (lobby: LobbyData, teams: any[], user: any, refre
   };
 
   const handlePickImage = async () => {
-    if (!canUseAI) {
-      Alert.alert(
-        'Insufficient Credits',
-        'You need at least 1 AI Credit to perform result extraction. Please top up your account.',
-        [
-          { text: 'Later', style: 'cancel' } as any,
-          { text: 'Store', onPress: () => navigation.navigate('SubscriptionPlans') } as any
-        ]
-      );
-      return;
-    }
-
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsMultipleSelection: true,
@@ -129,23 +101,8 @@ export const useAIExtraction = (lobby: LobbyData, teams: any[], user: any, refre
       setAiResults(extracted);
       setMappings(initialMappings);
       setShowMapping(true);
-      
-      if (refreshUser) refreshUser();
-      
     } catch (err: any) {
-      console.error('AI Error:', err);
-      if (err.response?.status === 402) {
-        Alert.alert(
-          'Insufficient Credits',
-          'You have run out of AI Credits. Please top up to continue using LexiView AI.',
-          [
-            { text: 'Later', style: 'cancel' } as any,
-            { text: 'View Store', onPress: () => navigation.navigate('SubscriptionPlans') } as any
-          ]
-        );
-      } else {
-        Alert.alert('Error', extractApiErrorMessage(err, 'Failed to extract results from image'));
-      }
+      Alert.alert('Error', extractApiErrorMessage(err, 'Failed to extract results from image'));
     } finally {
       setExtracting(false);
     }

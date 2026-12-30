@@ -35,7 +35,6 @@ export const useManageTeams = (lobbyId: string, navigation: any) => {
                 logo_url: t.logo_url || null
             })));
         } catch (error) {
-            console.error('Error fetching teams:', error);
         }
     };
 
@@ -99,9 +98,7 @@ export const useManageTeams = (lobbyId: string, navigation: any) => {
             const extractedData: any = await extractTeamsFromText(aiText);
             
             const hasTeams = Array.isArray(extractedData) && extractedData.length > 0;
-            const displayMessage = (typeof extractedData === 'object' && extractedData.message) 
-                ? extractedData.message 
-                : (hasTeams ? `Extracted ${extractedData.length} teams!` : 'Extraction complete');
+            const displayMessage = hasTeams ? `Found ${extractedData.length} teams.` : 'No teams found.';
 
             if (extractedData.length === 0) {
                 Alert.alert('Info', 'No team names could be identified. Try a clearer format.');
@@ -209,7 +206,6 @@ export const useManageTeams = (lobbyId: string, navigation: any) => {
                 { text: 'OK', onPress: () => navigation.navigate('Dashboard') } as any
             ]);
         } catch (error) {
-            console.error('Error saving teams:', error);
             Alert.alert('Error', extractApiErrorMessage(error, 'Failed to save teams'));
         } finally {
             setSubmitting(false);

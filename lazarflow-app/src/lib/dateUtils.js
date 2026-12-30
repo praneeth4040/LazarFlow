@@ -31,7 +31,6 @@ export const formatAlphanumericDate = (dateInput, shortMonth = true) => {
         
         return `${day}${getOrdinalSuffix(day)} ${monthName} ${year}`;
     } catch (error) {
-        console.error('Error formatting date:', error);
         return 'N/A';
     }
 };

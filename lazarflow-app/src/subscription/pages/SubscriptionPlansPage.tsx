@@ -58,63 +58,6 @@ interface SubscriptionPlansPageProps {
     route?: { params?: { isTab?: boolean } };
 }
 
-const formatPaymentError = (err: any): string => {
-    if (!err) return 'An unexpected error occurred during payment. Please try again.';
-
-    // User cancelled
-    if (err.code === 2 || err.code === '2' || err.message === 'Payment Cancelled') {
-        return 'Payment was cancelled. You have not been charged.';
-    }
-
-    // Backend API errors carry {"detail": {message, code}} — surface the real
-    // reason (e.g. "This payment has already been used.") before Razorpay's.
-    const apiMsg = err?.response?.data?.detail;
-    if (apiMsg && typeof apiMsg === 'object' && typeof apiMsg.message === 'string') {
-        return apiMsg.message;
-    }
-    if (typeof apiMsg === 'string' && apiMsg.trim() && !apiMsg.includes('{')) {
-        return apiMsg;
-    }
-
-    // Razorpay error description could be raw string or JSON
-    let raw = err.description || err.error?.description || err.message || '';
-
-    // If description is a stringified JSON like {"error":{"code":"BAD_REQUEST_ERROR","description":"..."}}
-    if (typeof raw === 'string') {
-        const trimmed = raw.trim();
-        if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
-            try {
-                const parsed = JSON.parse(trimmed);
-                if (parsed.error?.description) raw = parsed.error.description;
-                else if (parsed.description) raw = parsed.description;
-                else if (parsed.message) raw = parsed.message;
-            } catch (_) {}
-        }
-    } else if (typeof raw === 'object' && raw !== null) {
-        if (raw.description) raw = raw.description;
-        else if (raw.message) raw = raw.message;
-        else raw = JSON.stringify(raw);
-    }
-
-    if (!raw || typeof raw !== 'string' || raw.trim() === '' || raw.includes('{')) {
-        return 'Payment could not be completed. If money was deducted, it will be refunded to your account within 3-5 business days.';
-    }
-
-    // Common readable mappings
-    const lower = raw.toLowerCase();
-    if (lower.includes('cancelled') || lower.includes('canceled')) {
-        return 'Payment was cancelled. You have not been charged.';
-    }
-    if (lower.includes('network') || lower.includes('connection') || lower.includes('timeout')) {
-        return 'Network connection issue. Please check your internet and try again.';
-    }
-    if (lower.includes('declined') || lower.includes('insufficient')) {
-        return 'Payment was declined by your bank or UPI app. Please verify your balance and try another payment method.';
-    }
-
-    return raw;
-};
-
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const PRICE_PER_CREDIT = 1;
 
@@ -176,8 +119,7 @@ export const SubscriptionPlansPage: React.FC<SubscriptionPlansPageProps> = ({ na
         } catch (err: any) {
             const isCancelled = err?.code === 2 || err?.code === '2';
             const status = isCancelled ? 'cancelled' : 'failed';
-            const msg = formatPaymentError(err);
-            navigation.navigate('PaymentStatus', { status, message: msg, orderId: null });
+            navigation.navigate('PaymentStatus', { status, orderId: null });
         } finally { setProcessingPlanId(null); }
     };
 
@@ -239,8 +181,7 @@ export const SubscriptionPlansPage: React.FC<SubscriptionPlansPageProps> = ({ na
         } catch (err: any) {
             const isCancelled = err?.code === 2 || err?.code === '2';
             const status = isCancelled ? 'cancelled' : 'failed';
-            const msg = formatPaymentError(err);
-            navigation.navigate('PaymentStatus', { status, message: msg, orderId: null });
+            navigation.navigate('PaymentStatus', { status, orderId: null });
         } finally { setIsProcessing(false); }
     };
 

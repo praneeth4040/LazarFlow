@@ -17,11 +17,9 @@ export const useAuth = () => {
     try {
       const data = await authRepository.login(credentials);
       if (data.user || data.session) {
-        console.log('✅ Login successful, session established');
         return data;
       }
     } catch (error: any) {
-      console.error('Login Error:', error);
       if (error.code === 'DEVICE_LIMIT_EXCEEDED' || error.response?.data?.detail?.code === 'DEVICE_LIMIT_EXCEEDED') {
         Alert.alert(
           'Device Limit Reached',
@@ -54,11 +52,9 @@ export const useAuth = () => {
         return data;
       }
       if (data.user || data.session) {
-        console.log('✅ Registration successful');
         return data;
       }
     } catch (error: any) {
-      console.error('Sign Up Error:', error);
       Alert.alert('Registration Failed', extractApiErrorMessage(error, 'Registration failed. Please try again.'));
     } finally {
       setLoading(false);
@@ -76,7 +72,6 @@ export const useAuth = () => {
       await authRepository.resetPassword(email);
       Alert.alert('Success', 'Password reset instructions sent to your email');
     } catch (error: any) {
-      console.error('Reset Password Error:', error);
       Alert.alert('Error', extractApiErrorMessage(error));
     } finally {
       setLoading(false);

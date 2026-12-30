@@ -25,7 +25,6 @@ function loadGoogleModule(): GoogleSigninModule | null {
   moduleLoadAttempted = true;
 
   if (isExpoGo) {
-    console.warn('[googleAuth] Expo Go detected — Google Sign-In native module is not available.');
     return null;
   }
 
@@ -36,10 +35,8 @@ function loadGoogleModule(): GoogleSigninModule | null {
       isErrorWithCode: mod.isErrorWithCode,
       statusCodes: mod.statusCodes,
     };
-    console.log('[googleAuth] Google Sign-In native module loaded successfully.');
     return cachedModule;
   } catch (e: any) {
-    console.warn('[googleAuth] Failed to load Google Sign-In native module:', e?.message ?? String(e));
     return null;
   }
 }
@@ -58,7 +55,6 @@ export const configureGoogleSignIn = (): void => {
   if (configured) return;
   const mod = loadGoogleModule();
   if (!mod) {
-    console.warn('[googleAuth] configureGoogleSignIn skipped — native module unavailable.');
     return;
   }
 
@@ -70,7 +66,6 @@ export const configureGoogleSignIn = (): void => {
     });
     configured = true;
   } catch (e: any) {
-    console.warn('[googleAuth] configure warning:', e?.message);
   }
 };
 
@@ -91,7 +86,6 @@ const resolveIdToken = async (signInData: User | null | undefined): Promise<stri
     }
   } catch (e: any) {
     if (e?.message?.startsWith('Google returned')) throw e;
-    console.warn('[googleAuth] getTokens fallback failed:', e?.message);
   }
 
   throw new Error('No ID token returned from Google Sign-In');
@@ -101,8 +95,8 @@ export const signInWithGoogle = async (): Promise<void> => {
   const mod = loadGoogleModule();
   if (!mod || isExpoGo) {
     Alert.alert(
-      'Not Supported in Expo Go',
-      'Google Sign-In requires a development build or the production app. It is not available in the standard Expo Go app.',
+      'Google sign-in unavailable',
+      'Please sign in with your email and password.',
       [{ text: 'OK' }]
     );
     return;
@@ -117,20 +111,17 @@ export const signInWithGoogle = async (): Promise<void> => {
       if (mod.isErrorWithCode(playErr) && playErr.code === mod.statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
         throw new Error('Google Play Services not available on this device');
       }
-      console.warn('[googleAuth] hasPlayServices non-fatal:', playErr?.message);
     }
 
     const response: SignInResponse = await mod.GoogleSignin.signIn();
 
     if (response.type === 'cancelled') {
-      console.log('👤 Google Sign-In cancelled by user');
       throw new Error('CANCELLED');
     }
 
     const signInUser: User = response.data;
     const idToken = await resolveIdToken(signInUser);
 
-    console.log('🔑 Google ID token obtained, signing in with Supabase...');
 
     const { data, error } = await supabase.auth.signInWithIdToken({
       provider: 'google',
@@ -149,7 +140,6 @@ export const signInWithGoogle = async (): Promise<void> => {
       : String(Date.now() + (expires_in ?? 3600) * 1000);
     await AsyncStorage.setItem('token_expiry', expiry);
 
-    console.log('✅ Google Sign-In successful');
     authEvents.emit('SIGNED_IN', data);
   } catch (error: any) {
     const msg: string = error?.message || 'Sign-in failed';
@@ -159,17 +149,12 @@ export const signInWithGoogle = async (): Promise<void> => {
     if (mod && mod.isErrorWithCode(error)) {
       switch (error.code) {
         case mod.statusCodes.SIGN_IN_CANCELLED:
-          console.log('👤 Google Sign-In cancelled by user');
           throw new Error('CANCELLED');
         case mod.statusCodes.IN_PROGRESS:
           throw new Error('Sign-in already in progress');
         case mod.statusCodes.PLAY_SERVICES_NOT_AVAILABLE:
           throw new Error('Google Play Services not available on this device');
-        default:
-          console.error('❌ Google Sign-In code error:', error.code, error.message);
       }
-    } else {
-      console.error('❌ Google Sign-In error:', msg);
     }
 
     throw error;
@@ -183,6 +168,5 @@ export const signOutGoogle = async (): Promise<void> => {
     const current = await mod.GoogleSignin.getCurrentUser();
     if (current) await mod.GoogleSignin.signOut();
   } catch (e) {
-    console.warn('Google sign-out warning:', e);
   }
 };

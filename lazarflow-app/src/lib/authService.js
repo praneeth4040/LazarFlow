@@ -16,7 +16,6 @@ async function getDeviceId() {
             return await Application.getIosIdForVendorAsync();
         }
     } catch (e) {
-        console.warn('⚠️ Could not get device ID:', e.message);
         return null;
     }
 }
@@ -34,13 +33,11 @@ export const authService = {
         
         // Use Supabase to handle the session session if provided
         if (response.data?.session?.access_token && response.data?.session?.refresh_token) {
-            console.log('💾 Syncing register session with Supabase...');
-            const { error } = await supabase.auth.setSession({
+            await supabase.auth.setSession({
                 access_token: response.data.session.access_token,
                 refresh_token: response.data.session.refresh_token
             });
             
-            if (error) console.error('Supabase setSession error:', error);
 
             // Keep local backups if still needed for interceptors, but Supabase is primary now
             await AsyncStorage.setItem('access_token', response.data.session.access_token);
@@ -71,7 +68,6 @@ export const authService = {
         }
 
         if (response.data?.session?.access_token && response.data?.session?.refresh_token) {
-            console.log("LOGIN RESPONSE SESSION:", JSON.stringify(response.data.session));
             const { access_token, refresh_token, expires_in, expires_at, session_token } = response.data.session;
             
             await AsyncStorage.setItem('access_token', access_token);
@@ -81,7 +77,6 @@ export const authService = {
             // to avoid race condition where UserContext fetches getMe() before token is saved
             if (session_token) {
                 await AsyncStorage.setItem('session_token', session_token);
-                console.log('💾 Session token stored for device session.');
             }
             
             // Prefer expires_at (absolute Unix epoch) over expires_in (relative seconds)
@@ -92,13 +87,11 @@ export const authService = {
                 await AsyncStorage.setItem('token_expiry', String(expiryTime));
             }
 
-            console.log('💾 Syncing login session with Supabase...');
-            const { error } = await supabase.auth.setSession({
+            await supabase.auth.setSession({
                 access_token,
                 refresh_token
             });
 
-            if (error) console.error('Supabase setSession error:', error);
             
             authEvents.emit('SIGNED_IN', response.data);
         }
@@ -108,18 +101,15 @@ export const authService = {
     async refreshToken() {
         // Use a shared promise to prevent "refresh collision"
         if (refreshPromise) {
-            console.log('🔄 Token refresh already in progress, joining queue...');
             return refreshPromise;
         }
 
         refreshPromise = (async () => {
             try {
-                console.log('🔄 Attempting to refresh token via Supabase...');
                 
                 const { data, error } = await supabase.auth.refreshSession();
                 
                 if (error) {
-                    console.warn('Supabase refresh failed, falling back to manual refresh...');
                     const refreshToken = await AsyncStorage.getItem('refresh_token');
                     if (!refreshToken) throw new Error('No refresh token available');
 
@@ -152,9 +142,7 @@ export const authService = {
                 }
 
                 if (data?.session) {
-                    console.log('✅ Token refreshed successfully via Supabase');
-                    console.log("LOGIN RESPONSE SESSION:", JSON.stringify(response.data.session));
-            const { access_token, refresh_token, expires_in } = data.session;
+                    const { access_token, refresh_token, expires_in } = data.session;
                     
                     await AsyncStorage.setItem('access_token', access_token);
                     await AsyncStorage.setItem('refresh_token', refresh_token);
@@ -167,7 +155,6 @@ export const authService = {
                 }
                 throw new Error('No session after refresh');
             } catch (error) {
-                console.error('❌ Token refresh failed:', error.message);
                 // Only sign out when the session is definitively dead.
                 // Network errors, timeouts, or server 5xx are transient — don't log the user out.
                 const status = error.response?.status;
@@ -180,10 +167,7 @@ export const authService = {
                     msg.includes('no refresh token');
 
                 if (isHardFailure) {
-                    console.log('🚪 Refresh token is dead — triggering sign out.');
                     authEvents.emit('SIGNED_OUT');
-                } else {
-                    console.warn('⚠️ Refresh failed (transient) — not signing out.');
                 }
                 throw error;
             } finally {
@@ -196,8 +180,7 @@ export const authService = {
 
     async logout() {
         try {
-            console.log('🧹 authService: Logging out...');
-            await unregisterPushToken().catch(e => console.warn('Push unregistration failed'));
+            await unregisterPushToken().catch(e => {});
             
             // Sign out from Google if signed in via Google
             const { signOutGoogle } = require('./googleAuth');
@@ -206,9 +189,8 @@ export const authService = {
             // Logout from Supabase
             await supabase.auth.signOut();
             
-            await apiClient.post('/api/auth/logout').catch(e => console.warn('Backend logout call failed'));
+            await apiClient.post('/api/auth/logout').catch(e => {});
         } catch (error) {
-            console.error('Logout process error:', error);
         } finally {
             const keysToRemove = [
                 'access_token', 
@@ -236,17 +218,14 @@ export const authService = {
             const { data: { user: sbUser } } = await supabase.auth.getUser();
             return sbUser;
         } catch (error) {
-            console.error('👤 getMe failed:', error.message);
             
             // If it failed with 401, it's likely apiClient is already handling a refresh
             // We can try one more time if a new token was just obtained
             if (error.response?.status === 401) {
-                console.log('👤 getMe: Retrying after 401...');
                 try {
                     const response = await apiClient.get('/api/auth/me');
                     return response.data?.user;
                 } catch (retryError) {
-                    console.error('👤 getMe retry failed:', retryError.message);
                 }
             }
             throw error;
@@ -269,7 +248,6 @@ export const authService = {
     },
 
     async resetPasswordForEmail(email) {
-        console.log('🔄 authService: Requesting password reset for:', email);
         const { data, error } = await supabase.auth.resetPasswordForEmail(email, {
             redirectTo: 'lazarflow://reset-password',
         });
@@ -278,7 +256,6 @@ export const authService = {
     },
 
     async updatePassword(newPassword) {
-        console.log('🔄 authService: Updating user password...');
         const { data, error } = await supabase.auth.updateUser({
             password: newPassword
         });

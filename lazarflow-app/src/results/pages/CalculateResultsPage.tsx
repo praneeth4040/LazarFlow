@@ -1,11 +1,10 @@
-import { useState, useEffect, useContext, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, Modal, Animated, StyleSheet } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, Info } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Theme } from '../../styles/theme';
-import { UserContext } from '../../context/UserContext';
 import { useOcrJobs } from '../../context/OcrJobContext';
 import { CustomAlert as Alert } from '../../lib/AlertService';
 import { lobbyRepository } from '../../shared/infrastructure/repositories/LobbyRepository';
@@ -20,6 +19,7 @@ import { styles } from '../styles/calculateResults.styles';
 // Import child components
 import { ManualSection } from '../components/ManualSection';
 import { ManualResultCard } from '../components/ManualResultCard';
+import { WorkflowLoading } from '../components/WorkflowLoading';
 import { AIWorkflowSection } from '../components/AIWorkflowSection';
 import { SlotMappingSection } from '../components/SlotMappingSection';
 import { AIMappingReview } from '../components/AIMappingReview';
@@ -45,8 +45,7 @@ const safeSet = (obj: any, key: string | number, value: any) => {
 
 export const CalculateResultsPage = ({ route, navigation }: any) => {
     const { t } = useTranslation();
-    const { user, refreshUser } = useContext(UserContext);
-    const { clearJob, activeJobForLobby } = useOcrJobs();
+    const { clearJob, dismissJob, activeJobForLobby } = useOcrJobs();
     const [lobby, setLobby] = useState(route.params?.lobby || {});
     const [mode, setMode] = useState<'manual' | 'ai'>(route.params?.initialMode ?? 'manual');
     const [teams, setTeams] = useState<any[]>([]);
@@ -89,6 +88,8 @@ export const CalculateResultsPage = ({ route, navigation }: any) => {
     const {
         lobbyImages,
         processingLobby,
+        localLobby,
+        lobbyProgress,
         lobbyPhase,
         processedSlots,
         showSlotMapping,
@@ -104,7 +105,7 @@ export const CalculateResultsPage = ({ route, navigation }: any) => {
 
     const {
         phase: aiPhase,
-        jobStatus: aiJobStatus,
+        progress,
         aiResults,
         showMapping,
         mappings,
@@ -114,20 +115,22 @@ export const CalculateResultsPage = ({ route, navigation }: any) => {
         handlePickResultImages,
         handleRemoveResultImage,
         handleAIUpload,
-    } = useAIExtractionAsync(lobby, teams, user, refreshUser, navigation);
+    } = useAIExtractionAsync(lobby, teams);
 
     // Wrapper to clear job after successful manual submission
     const handleManualSubmit = async () => {
         const existingAiJob = activeJobForLobby(lobby?.id);
-        await handleSubmit();
-        if (lobby?.id && existingAiJob) {
-            clearJob(lobby.id, 'extract_results');
+        const saved = await handleSubmit();
+        if (saved && existingAiJob) {
+            dismissJob(existingAiJob.jobId);
         }
     };
 
     // Convenience boolean — true while the async job is in flight
     const extracting = aiPhase === 'uploading' || aiPhase === 'queued' || aiPhase === 'scanning';
 
+    const loading = mode === 'ai' && !showMapping && !showSlotMapping && (processingLobby || extracting);
+    const showEntries = mode === 'manual' || (!loading && !showMapping && !showSlotMapping);
     const [editableAiData, setEditableAiData] = useState<Record<number, EditableAIData>>({});
 
     // Preload interstitial ad — fires after results are saved successfully
@@ -427,136 +430,140 @@ export const CalculateResultsPage = ({ route, navigation }: any) => {
                 </View>
             </View>
 
-            <ScrollView contentContainerStyle={[styles.content, styles.contentContainer]} showsVerticalScrollIndicator={false}>
-                {mode === 'manual' ? (
-                    <ManualSection
-                        lobby={lobby}
-                        results={results}
-                        referenceImage={referenceImage}
-                        teamSearch={teamSearch}
-                        filteredSearchTeams={filteredSearchTeams}
-                        onPickReferenceImage={handlePickReferenceImage}
-                        onRemoveReferenceImage={handleRemoveReferenceImage}
-                        onTeamSearchChange={setTeamSearch}
-                        onAddTeam={handleAddResult}
-                    />
-                ) : showSlotMapping ? (
-                    <SlotMappingSection
-                        processedSlots={processedSlots}
-                        teams={teams}
-                        submittingMappings={submittingMappings}
-                        onSelectSlot={(index) => {
-                            setSelectedSlotIndex(index);
-                            setMappingModalVisible(true);
-                        }}
-                        onSaveMappings={() => {
-                            handleSaveSlotMappings();
-                            if (lobby?.id) {
-                                clearJob(lobby.id, 'process_lobby');
-                            }
-                        }}
-                        onCancel={() => setShowSlotMapping(false)}
-                        onDismiss={() => {
-                            setShowSlotMapping(false);
-                            if (lobby?.id) {
-                                clearJob(lobby.id, 'process_lobby');
-                            }
-                        }}
-                        onInspectCrop={handleViewVerification}
-                        onUpdatePlayerName={handleUpdatePlayerName}
-                    />
-                ) : showMapping ? (
-                        <AIMappingReview
-                            aiResults={aiResults}
-                            mappings={mappings}
-                            editableAiData={editableAiData}
-                            teams={teams}
+            {loading ? (
+                <WorkflowLoading
+                    matching={!extracting}
+                    phase={extracting ? aiPhase : lobbyPhase}
+                    progress={extracting ? progress : lobbyProgress}
+                    onLeave={navigation.canGoBack() ? () => navigation.goBack() : undefined}
+                />
+            ) : (
+                <ScrollView
+                    contentContainerStyle={[styles.content, styles.contentContainer]}
+                    showsVerticalScrollIndicator={false}
+                >
+                    {mode === 'manual' ? (
+                        <ManualSection
                             lobby={lobby}
-                            submitting={submitting}
-                            onSelectTeam={handleSelectTeamForAI}
-                            onUpdateEditableData={handleUpdateEditableData}
-                            onViewVerification={handleViewVerification}
-                            onSubmit={handleCombinedSubmit}
+                            results={results}
+                            referenceImage={referenceImage}
+                            teamSearch={teamSearch}
+                            filteredSearchTeams={filteredSearchTeams}
+                            onPickReferenceImage={handlePickReferenceImage}
+                            onRemoveReferenceImage={handleRemoveReferenceImage}
+                            onTeamSearchChange={setTeamSearch}
+                            onAddTeam={handleAddResult}
+                        />
+                    ) : showSlotMapping ? (
+                        <SlotMappingSection
+                            processedSlots={processedSlots}
+                            teams={teams}
+                            submittingMappings={submittingMappings}
+                            onSelectSlot={(index) => {
+                                setSelectedSlotIndex(index);
+                                setMappingModalVisible(true);
+                            }}
+                            onSaveMappings={handleSaveSlotMappings}
+                            onCancel={() => setShowSlotMapping(false)}
                             onDismiss={() => {
-                                setShowMapping(false);
+                                setShowSlotMapping(false);
                                 if (lobby?.id) {
-                                    clearJob(lobby.id, 'extract_results');
+                                    clearJob(lobby.id, 'process_lobby');
                                 }
                             }}
+                            onInspectCrop={handleViewVerification}
+                            onUpdatePlayerName={handleUpdatePlayerName}
                         />
-                ) : (
-                    <AIWorkflowSection
-                        teams={teams}
-                        lobbyImages={lobbyImages}
-                        resultImages={resultImages}
-                        processingLobby={processingLobby}
-                        extracting={extracting}
-                        aiPhase={aiPhase}
-                        aiJobStatus={aiJobStatus}
-                        lobbyPhase={lobbyPhase}
-                        onPickLobbyImages={handlePickLobbyImages}
-                        onRemoveLobbyImage={handleRemoveLobbyImage}
-                        onProcessLobby={handleProcessLobby}
-                        onPickResultImages={handlePickResultImages}
-                        onRemoveResultImage={handleRemoveResultImage}
-                        onAIUpload={handleAIUpload}
-                    />
-                )}
+                    ) : showMapping ? (
+                            <AIMappingReview
+                                aiResults={aiResults}
+                                mappings={mappings}
+                                editableAiData={editableAiData}
+                                teams={teams}
+                                lobby={lobby}
+                                submitting={submitting}
+                                onSelectTeam={handleSelectTeamForAI}
+                                onUpdateEditableData={handleUpdateEditableData}
+                                onViewVerification={handleViewVerification}
+                                onSubmit={handleCombinedSubmit}
+                                onDismiss={() => {
+                                    setShowMapping(false);
+                                    if (lobby?.id) {
+                                        clearJob(lobby.id, 'extract_results');
+                                    }
+                                }}
+                            />
+                    ) : (
+                        <AIWorkflowSection
+                            teams={teams}
+                            lobbyImages={lobbyImages}
+                            resultImages={resultImages}
+                            aiPhase={aiPhase}
+                            localLobby={localLobby}
+                            onPickLobbyImages={handlePickLobbyImages}
+                            onRemoveLobbyImage={handleRemoveLobbyImage}
+                            onProcessLobby={handleProcessLobby}
+                            onPickResultImages={handlePickResultImages}
+                            onRemoveResultImage={handleRemoveResultImage}
+                            onAIUpload={handleAIUpload}
+                        />
+                    )}
 
-                {(mode === 'manual' || (!showMapping && !showSlotMapping)) && (
-                    <View style={{ marginBottom: 16 }}>
-                        <View style={styles.sectionHeaderRow}>
-                            <Text style={styles.sectionTitle}>{t('results.matchEntriesCount', { count: results.length })}</Text>
-                        </View>
-                        {mode === 'manual' && results.length > 0 && (
-                            <View style={s.tableHeader}>
-                                <Text style={[s.headerCol, s.colRank]}>{t('results.rank')}</Text>
-                                <Text style={[s.headerCol, s.colName]}>{t('results.team')}</Text>
-                                <Text style={[s.headerCol, s.colPts]}>{t('results.pos')}</Text>
-                                <Text style={[s.headerCol, s.colKills]}>{t('results.kills')}</Text>
-                                <Text style={[s.headerCol, s.colTotal]}>{t('results.total')}</Text>
-                                <View style={s.colActions} />
+                    {showEntries && (
+                        <View style={{ marginBottom: 16 }}>
+                            <View style={styles.sectionHeaderRow}>
+                                <Text style={styles.sectionTitle}>{t('results.matchEntriesCount', { count: results.length })}</Text>
                             </View>
-                        )}
-                    </View>
-                )}
-                {results.length === 0 && (mode === 'manual' || (!showMapping && !showSlotMapping)) ? (
-                    <View style={styles.emptyState}>
-                        <Text style={styles.emptyText}>{t('results.addTeamsToStart')}</Text>
-                    </View>
-                ) : (results.length > 0 && (mode === 'manual' || (!showMapping && !showSlotMapping))) ? (
-                    <View style={[styles.resultsList, mode === 'manual' && { gap: 0, borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: '#F1F5F9' }]}>
-                        {results.map((item, index) => (
-                            mode === 'manual' ? (
-                                <ManualResultCard
-                                    key={item.team_id}
-                                    item={item}
-                                    index={index}
-                                    onEdit={() => {
-                                        setEditingResult(item);
-                                        setEditingIndex(index);
-                                        setEditSheetVisible(true);
-                                    }}
-                                    onRemove={() => handleRemoveResult(index)}
-                                />
-                            ) : (
-                                <ResultCard
-                                    key={item.team_id}
-                                    item={item}
-                                    index={index}
-                                    isExpanded={safeGet(expandedResults, item.team_id) || false}
-                                    onToggleExpand={() => toggleResultExpansion(item.team_id)}
-                                    onUpdateResult={(field, value) => handleUpdateResult(index, field, value)}
-                                    onUpdateMemberKills={(memberIndex, value) => handleUpdateMemberKills(index, memberIndex, value)}
-                                    onViewVerification={handleViewVerification}
-                                    onRemove={() => handleRemoveResult(index)}
-                                />
-                            )
-                        ))}
-                        <View style={{ height: 80 }} />
-                    </View>
-                ) : null}
-            </ScrollView>
+                            {mode === 'manual' && results.length > 0 && (
+                                <View style={s.tableHeader}>
+                                    <Text style={[s.headerCol, s.colRank]}>{t('results.rank')}</Text>
+                                    <Text style={[s.headerCol, s.colName]}>{t('results.team')}</Text>
+                                    <Text style={[s.headerCol, s.colPts]}>{t('results.pos')}</Text>
+                                    <Text style={[s.headerCol, s.colKills]}>{t('results.kills')}</Text>
+                                    <Text style={[s.headerCol, s.colTotal]}>{t('results.total')}</Text>
+                                    <View style={s.colActions} />
+                                </View>
+                            )}
+                        </View>
+                    )}
+                    {results.length === 0 && showEntries ? (
+                        <View style={styles.emptyState}>
+                            <Text style={styles.emptyText}>{t('results.addTeamsToStart')}</Text>
+                        </View>
+                    ) : (results.length > 0 && showEntries) ? (
+                        <View style={[styles.resultsList, mode === 'manual' && { gap: 0, borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: '#F1F5F9' }]}>
+                            {results.map((item, index) => (
+                                mode === 'manual' ? (
+                                    <ManualResultCard
+                                        key={item.team_id}
+                                        item={item}
+                                        index={index}
+                                        onEdit={() => {
+                                            setEditingResult(item);
+                                            setEditingIndex(index);
+                                            setEditSheetVisible(true);
+                                        }}
+                                        onRemove={() => handleRemoveResult(index)}
+                                    />
+                                ) : (
+                                    <ResultCard
+                                        key={item.team_id}
+                                        item={item}
+                                        index={index}
+                                        isExpanded={safeGet(expandedResults, item.team_id) || false}
+                                        onToggleExpand={() => toggleResultExpansion(item.team_id)}
+                                        onUpdateResult={(field, value) => handleUpdateResult(index, field, value)}
+                                        onUpdateMemberKills={(memberIndex, value) => handleUpdateMemberKills(index, memberIndex, value)}
+                                        onViewVerification={handleViewVerification}
+                                        onRemove={() => handleRemoveResult(index)}
+                                    />
+                                )
+                            ))}
+                            <View style={{ height: 80 }} />
+                        </View>
+                    ) : null}
+                </ScrollView>
+            )}
 
             {/* ── Sticky Submit footer (manual mode, has results) ── */}
             {mode === 'manual' && results.length > 0 && (

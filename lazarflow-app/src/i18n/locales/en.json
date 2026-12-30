@@ -72,8 +72,8 @@
     "manageBilling": "Manage Billing",
     "planDetails": "Plan details and invoices",
     "community": "COMMUNITY",
-    "partnership": "Partnership",
-    "collabRewards": "Collaborations and rewards",
+    "partnership": "Collaborate with us",
+    "customDesign": "Request a custom design",
     "support": "SUPPORT",
     "legalSupport": "Legal & Support",
     "termsHelp": "Terms of service and help center",
@@ -87,6 +87,11 @@
     "portuguese": "Portuguese"
   },
   "results": {
+    "matchingTeams": "Matching teams",
+    "preparingResults": "Preparing results",
+    "stayHint": "Please keep this screen open until your results are ready.",
+    "backgroundHint": "You can leave this screen and check Notifications later.",
+    "continueBackground": "Continue in background",
     "lexiViewAi": "LexiView AI",
     "manual": "Manual",
     "matchEntriesCount": "Match Entries ({{count}})",

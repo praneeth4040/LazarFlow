@@ -18,10 +18,8 @@ async function getDeviceId() {
 export class AuthRepository extends BaseRepository {
   async login(credentials: LoginCredentials): Promise<AuthResponse> {
     const deviceId = await getDeviceId();
-    console.log('📱 Device ID generated:', deviceId);
     
     const payload = { ...credentials, device_id: deviceId };
-    console.log('📤 Sending login payload:', { ...payload, password: '***' });
     
     const response = await this.post<AuthResponse>('/api/auth/login', payload);
     if (response.session) {
@@ -34,10 +32,6 @@ export class AuthRepository extends BaseRepository {
     const response = await this.post<AuthResponse>('/api/auth/register', credentials);
     if (response.session && response.session.access_token) {
       await this.syncSession(response.session);
-    } else if ((response as any).requires_email_confirmation) {
-      // Supabase email confirmation is enabled — no session yet.
-      // The app should show a "check your email" screen.
-      console.log('📧 Email confirmation required. No session stored.');
     }
     return response;
   }
@@ -73,7 +67,6 @@ export class AuthRepository extends BaseRepository {
 
     // Guard: never pass null/undefined to AsyncStorage — it will crash.
     if (!access_token || !refresh_token) {
-      console.warn('syncSession called with null tokens — skipping storage.');
       return;
     }
     
@@ -82,7 +75,6 @@ export class AuthRepository extends BaseRepository {
     
     if (session_token) {
       await AsyncStorage.setItem('session_token', session_token);
-      console.log('💾 Session token stored for device session.');
     }
 
     if (expires_in) {
@@ -90,13 +82,12 @@ export class AuthRepository extends BaseRepository {
       await AsyncStorage.setItem('token_expiry', String(expiryTime));
     }
 
-    console.log('💾 Syncing login session with Supabase...');
-    await supabase.auth.setSession({
+    const { data } = await supabase.auth.setSession({
       access_token,
       refresh_token
     });
     
-    authEvents.emit('SIGNED_IN', { session });
+    authEvents.emit('SIGNED_IN', { session, user: data?.user });
   }
 }
 

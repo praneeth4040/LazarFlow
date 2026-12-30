@@ -24,7 +24,7 @@ export const defaultPointsSystems: DefaultPointsSystems = {
     ],
 };
 
-export const useCreateLobby = (canUseAI: boolean, maxAILobbies: number, navigation: any) => {
+export const useCreateLobby = (navigation: any) => {
     const { user, refreshUser } = useContext(UserContext);
     
     const [name, setName] = useState('');
@@ -70,7 +70,6 @@ export const useCreateLobby = (canUseAI: boolean, maxAILobbies: number, navigati
             Alert.alert('Success', 'Lobby created successfully!');
             navigation.navigate('ManageTeams', { lobbyId: data.id, lobbyName: data.name });
         } catch (error: any) {
-            console.error('Error creating lobby:', error);
             Alert.alert('Error', extractApiErrorMessage(error, 'Failed to create lobby'));
         } finally {
             setLoading(false);

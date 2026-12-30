@@ -43,25 +43,19 @@ export const TermsAndConditionsPage: React.FC<TermsAndConditionsPageProps> = ({ 
                     <BulletPoint content="LazarFlow shall not be liable for any direct, indirect, incidental, special, consequential, or exemplary damages, including but not limited to damages for loss of profits, goodwill, use, data, or other intangible losses resulting from the use or inability to use the service or any errors in the AI-generated content." />
                 </Section>
 
-                <Section title="4. No Refunds Policy" highlighted>
-                    <Text style={styles.sectionContent}>All sales are final. LazarFlow maintains a strict No Refunds Policy for all subscription plans, one-time purchases, and service fees.</Text>
-                    <BulletPoint content="We do not provide refunds for partial subscription periods, unused services, or dissatisfaction with the AI model's performance." />
-                    <BulletPoint content="Please ensure you review all features and compatibility before making a purchase." />
+                <Section title="4. Free Access">
+                    <Text style={styles.sectionContent}>All features are free to use. LazarFlow displays ads to support the service. No credits or subscription are required.</Text>
                 </Section>
 
-                <Section title="5. No Cancellations" highlighted>
-                    <Text style={styles.sectionContent}>Once a subscription or service is purchased, it cannot be cancelled for a refund. You may cancel the renewal of a subscription for future billing cycles, but the current billing period continues until its expiration date.</Text>
-                </Section>
-
-                <Section title="6. User Responsibilities">
+                <Section title="5. User Responsibilities">
                     <Text style={styles.sectionContent}>You agree to use the service in compliance with all applicable laws and regulations. You are responsible for maintaining the confidentiality of your account and password and for restricting access to your computer.</Text>
                 </Section>
 
-                <Section title="7. Modifications to Terms">
+                <Section title="6. Modifications to Terms">
                     <Text style={styles.sectionContent}>LazarFlow reserves the right to modify these terms at any time. We will notify users of any significant changes. Your continued use of the service after such changes constitutes your acceptance of the new Terms and Conditions.</Text>
                 </Section>
 
-                <Section title="8. Contact Us">
+                <Section title="7. Contact Us">
                     <Text style={styles.sectionContent}>If you have any questions about these Terms, please contact us at support@lazarflow.app.</Text>
                     <View style={styles.contactCard}>
                         <Mail size={24} color={Theme.colors.accent} />

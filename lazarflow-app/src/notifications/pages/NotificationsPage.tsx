@@ -1,6 +1,4 @@
 import React, { useEffect, useCallback, useState, useContext } from 'react';
-import { useFocusEffect } from '@react-navigation/native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   View,
   Text,
@@ -48,9 +46,9 @@ function timeAgo(iso: string): string {
 
 const StatusBadge = ({ status }: { status: OcrJob['status'] }) => {
   const config: Record<string, { label: string; bg: string; text: string; icon: React.ReactNode }> = {
-    queued:   { label: 'Queued',       bg: '#fef3c7', text: '#92400e', icon: <Clock size={12} color="#92400e" /> },
+    queued:   { label: 'Waiting',       bg: '#fef3c7', text: '#92400e', icon: <Clock size={12} color="#92400e" /> },
     uploading:{ label: 'Uploading',    bg: '#eff6ff', text: '#1d4ed8', icon: <Upload size={12} color="#1d4ed8" /> },
-    running:  { label: 'Analyzing',    bg: '#eff6ff', text: '#1d4ed8', icon: <Brain size={12} color="#1d4ed8" /> },
+    running:  { label: 'In progress',    bg: '#eff6ff', text: '#1d4ed8', icon: <Brain size={12} color="#1d4ed8" /> },
     done:     { label: 'Complete',    bg: '#d1fae5', text: '#065f46', icon: <Check size={12} color="#065f46" /> },
     failed:   { label: 'Failed',      bg: '#fee2e2', text: '#991b1b', icon: <X size={12} color="#991b1b" /> },
   };
@@ -95,7 +93,7 @@ const JobCard = ({ job, onReview, onDismiss }: JobCardProps) => {
             {job.lobbyName}
           </Text>
           <Text style={styles.cardSubtitle}>
-            {job.jobType === 'extract_results' ? 'Result Extraction' : 'Lobby Processing'}
+            {job.jobType === 'extract_results' ? 'Match results' : 'Team matching'}
           </Text>
         </View>
 
@@ -109,8 +107,8 @@ const JobCard = ({ job, onReview, onDismiss }: JobCardProps) => {
 
       <StatusBadge status={job.status} />
 
-      {isFailed && job.error && (
-        <Text style={styles.errorText} numberOfLines={2}>{job.error}</Text>
+      {isFailed && (
+        <Text style={styles.errorText} numberOfLines={2}>Please check your screenshots and try again.</Text>
       )}
 
       {isDone && (
@@ -133,36 +131,6 @@ const JobCard = ({ job, onReview, onDismiss }: JobCardProps) => {
     </View>
   );
 };
-
-// ─── Static local promotions ──────────────────────────────────────────────────
-// These are injected client-side for free-tier users and never touch Supabase.
-// When the backend is ready to serve promotions as real notification rows,
-// move them there and remove this block. The `isLocal: true` flag keeps every
-// Supabase operation (markRead, markAllRead, clearRead) from touching them.
-//
-// Shape intentionally matches AppNotification so the same NotificationCard
-// and iconFor() pipeline renders them without any special-casing in the JSX.
-
-type LocalPromo = AppNotification & { isLocal: true };
-
-const STATIC_PROMOS: LocalPromo[] = [
-  {
-    id: 'local_promo_weekly_premium',
-    title: 'A week of Premium. On the house.',
-    body: 'Unlock unlimited AI extractions for 7 days — no upgrade needed.',
-    kind: 'promo_offer',
-    channel: 'in_app',
-    status: 'sent',
-    source: 'promo',
-    read_at: null,
-    // Fixed timestamp so the card doesn't flicker "Just now" on every re-render
-    created_at: '2026-10-31T00:00:00.000Z',
-    data: {},
-    isLocal: true,
-  } as LocalPromo,
-];
-
-// ─── In-app / push message cards ──────────────────────────────────────────────
 
 // Category chip: who sent it — admin/bot → ADMIN, automation → SYSTEM, self → TEST, promo → OFFER
 const SourceChip = ({ source, kind }: { source: string; kind?: string }) => {
@@ -208,6 +176,14 @@ const iconFor = (n: AppNotification): React.ReactNode => {
 
 const NotificationCard = ({ n, onTap }: { n: AppNotification; onTap: (n: AppNotification) => void }) => {
   const isUnread = !n.read_at;
+  // Server job notifications may contain diagnostic text. Only use their
+  // status for display. Keep routing data separate from the visible copy.
+  const kind = n.data?.type ?? n.kind;
+  const failed = n.kind === 'job_failed' || kind === 'ocr_job_failed';
+  const done = n.kind === 'job_complete' || kind === 'ocr_job_complete';
+  const title = failed ? 'Screenshots need review' : done ? 'Ready for review' : stripEmojis(n.title);
+  const body = failed ? 'Check your screenshots and try again.'
+    : done ? 'Open your lobby to review the results.' : stripEmojis(n.body);
 
   return (
     <TouchableOpacity
@@ -221,7 +197,7 @@ const NotificationCard = ({ n, onTap }: { n: AppNotification; onTap: (n: AppNoti
         <View style={styles.cardIcon}>{iconFor(n)}</View>
         <View style={styles.cardInfo}>
           <Text style={styles.cardTitle} numberOfLines={1}>
-            {stripEmojis(n.title)}
+            {title}
           </Text>
           <View style={styles.subtitleRow}>
             <SourceChip source={n.source} kind={n.kind} />
@@ -231,7 +207,7 @@ const NotificationCard = ({ n, onTap }: { n: AppNotification; onTap: (n: AppNoti
       </View>
 
       <Text style={styles.messageBody} numberOfLines={3}>
-        {stripEmojis(n.body)}
+        {body}
       </Text>
     </TouchableOpacity>
   );
@@ -245,20 +221,6 @@ const NotificationsPage = ({ navigation }: any) => {
   const [messages, setMessages] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [claimedPromo, setClaimedPromo] = useState(false);
-
-  // Check persisted claimed status whenever screen gains focus or user changes
-  useFocusEffect(
-    useCallback(() => {
-      if (!user?.id) return;
-      AsyncStorage.getItem(`@claimed_promo_free_weekly_${user.id}`).then((val) => {
-        if (val === 'true') {
-          setClaimedPromo(true);
-        }
-      });
-    }, [user?.id])
-  );
-
   // Load the user's notifications. Unread rows STAY unread until the user
   // explicitly taps a card or "Mark all read" — no auto-marking on open.
   const load = useCallback(async () => {
@@ -279,11 +241,6 @@ const NotificationsPage = ({ navigation }: any) => {
 
   const handleTapMessage = useCallback(
     async (n: AppNotification) => {
-      // Local synthetic entries never touch Supabase — just navigate directly.
-      if ((n as any).isLocal) {
-        if (n.kind === 'promo_offer') navigation.navigate('PromoOffer');
-        return;
-      }
       // Mark read first (as before)
       if (!n.read_at && user?.id) {
         setMessages((prev: AppNotification[]) =>
@@ -308,23 +265,6 @@ const NotificationsPage = ({ navigation }: any) => {
     setRefreshing(false);
   }, [load]);
 
-  // Inject static promos at the top for free-tier users who haven't claimed yet.
-  // Once claimed or under an active subscription, promos disappear entirely.
-  // All Supabase operations (mark read, clear) work only on `messages` state,
-  // so real notifications are completely unaffected.
-  const hasActiveSub =
-    user?.subscription_expires_at &&
-    new Date(user.subscription_expires_at) > new Date() &&
-    user?.subscription_tier !== 'free';
-
-  const shouldHidePromo = hasActiveSub || claimedPromo;
-
-  const displayMessages: AppNotification[] = shouldHidePromo
-    ? messages
-    : [...STATIC_PROMOS, ...messages];
-
-  // Unread count: local promos are always "unread" visually but must not
-  // inflate the "Mark all read" badge — exclude them from the count.
   const unreadMessages = messages.filter(n => !n.read_at).length;
 
   const handleMarkAllRead = useCallback(async () => {
@@ -420,7 +360,7 @@ const NotificationsPage = ({ navigation }: any) => {
           <ActivityIndicator style={{ marginTop: 60 }} color={Theme.colors.accent} />
         )}
 
-        {jobs.length === 0 && displayMessages.length === 0 && !loading && (
+        {jobs.length === 0 && messages.length === 0 && !loading && (
           <View style={styles.emptyState}>
             <Bell size={48} color={Theme.colors.textSecondary} />
             <Text style={styles.emptyTitle}>No notifications yet</Text>
@@ -430,10 +370,10 @@ const NotificationsPage = ({ navigation }: any) => {
           </View>
         )}
 
-        {displayMessages.length > 0 && (
+        {messages.length > 0 && (
           <>
             <Text style={styles.sectionLabel}>MESSAGES</Text>
-            {displayMessages.map(n => (
+            {messages.map(n => (
               <NotificationCard key={n.id} n={n} onTap={handleTapMessage} />
             ))}
           </>

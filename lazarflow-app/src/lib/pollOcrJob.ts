@@ -63,12 +63,11 @@ export async function pollOcrJob(
           resolve(job.result);
         } else if (job.status === 'failed') {
           clearInterval(handle);
-          reject(new Error(job.error ?? 'Extraction failed. Please try again.'));
+          reject(new Error('Please check your screenshots and try again.'));
         }
         // 'pending' or 'running' → keep polling
       } catch (err: any) {
         // Swallow transient network errors — do not cancel the poll
-        console.warn('[pollOcrJob] transient fetch error, will retry:', err?.message);
       }
     };
 

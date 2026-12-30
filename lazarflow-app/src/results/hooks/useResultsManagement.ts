@@ -129,6 +129,7 @@ export const useResultsManagement = (lobby: LobbyData, teams: any[], navigation:
       Alert.alert('Success', 'Results submitted successfully!', [
         { text: 'OK', onPress: () => navigation.navigate('Dashboard') } as any
       ]);
+      return true;
     } catch (err) {
       Alert.alert('Error', extractApiErrorMessage(err, 'Failed to submit results'));
     } finally {
@@ -152,7 +153,6 @@ export const useResultsManagement = (lobby: LobbyData, teams: any[], navigation:
         try {
           await lobbyRepository.updateLobby(lobby.id, { status: 'active' });
         } catch (statusErr: any) {
-          console.warn('⚠️ Failed to auto-transition lobby status:', statusErr?.response?.data || statusErr.message);
         }
       }
 

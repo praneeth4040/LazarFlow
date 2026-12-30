@@ -37,7 +37,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ navigation }) => {
             await signInWithGoogle();
         } catch (err: any) {
             if (err.message !== 'CANCELLED') {
-                Alert.alert('Google Sign-In Failed', err.message || 'Something went wrong.');
+                Alert.alert('Google sign-in failed', 'Please try again or sign in with your email.');
             }
         } finally {
             setGoogleLoading(false);

@@ -72,8 +72,8 @@
     "manageBilling": "बिलिंग प्रबंधित करें",
     "planDetails": "योजना विवरण और चालान",
     "community": "समुदाय",
-    "partnership": "साझेदारी",
-    "collabRewards": "सहयोग और पुरस्कार",
+    "partnership": "हमारे साथ सहयोग करें",
+    "customDesign": "कस्टम डिज़ाइन का अनुरोध करें",
     "support": "सहायता",
     "legalSupport": "कानूनी और सहायता",
     "termsHelp": "सेवा की शर्तें और सहायता केंद्र",
@@ -87,6 +87,11 @@
     "portuguese": "पुर्तगाली"
   },
   "results": {
+    "matchingTeams": "टीमों का मिलान हो रहा है",
+    "preparingResults": "नतीजे तैयार हो रहे हैं",
+    "stayHint": "नतीजे तैयार होने तक यह स्क्रीन खुली रखें।",
+    "backgroundHint": "आप यह स्क्रीन छोड़ सकते हैं और बाद में सूचनाएँ देख सकते हैं।",
+    "continueBackground": "बैकग्राउंड में जारी रखें",
     "lexiViewAi": "LexiView AI",
     "manual": "मैनुअल",
     "matchEntriesCount": "मैच प्रविष्टियाँ ({{count}})",

@@ -82,7 +82,6 @@ export const ResultsBottomSheet: React.FC<ResultsBottomSheetProps> = ({ visible,
             
             Alert.alert('Success', 'Image saved to gallery!');
         } catch (error) {
-            console.error('Save error:', error);
             Alert.alert('Error', 'Failed to save image to gallery');
         } finally {
             setDownloading(false);

@@ -1,3 +1,4 @@
+import { imagePart } from './privateUploads';
 import apiClient, { BASE_URL } from './apiClient';
 
 /**
@@ -15,15 +16,7 @@ export const processLobbyScreenshots = async (imageFiles, lobbyId) => {
     }
 
     imageFiles.forEach((image, index) => {
-        const uri = image.uri;
-        const uriParts = uri.split('.');
-        const fileType = uriParts[uriParts.length - 1];
-
-        formData.append('images', {
-            uri,
-            name: `lobby_${index}.${fileType}`,
-            type: `image/${fileType}`,
-        });
+        formData.append('images', imagePart(image, `lobby_${index}`));
     });
 
     try {
@@ -35,7 +28,6 @@ export const processLobbyScreenshots = async (imageFiles, lobbyId) => {
 
         return response.data;
     } catch (error) {
-        console.error('❌ Error processing lobby:', error);
         throw error;
     }
 };
@@ -69,15 +61,7 @@ export const extractResultsFromScreenshot = async (imageFiles, options = {}, lob
 
     // Append all images
     imageFiles.forEach((image, index) => {
-        const uri = image.uri;
-        const uriParts = uri.split('.');
-        const fileType = uriParts[uriParts.length - 1] || 'jpg';
-
-        formData.append('images', {
-            uri,
-            name: `image_${index}.${fileType}`,
-            type: `image/${fileType}`,
-        });
+        formData.append('images', imagePart(image, `image_${index}`));
     });
 
     // Build query string for options if present
@@ -149,7 +133,6 @@ export const extractResultsFromScreenshot = async (imageFiles, options = {}, lob
 
         return results;
     } catch (error) {
-        console.error('❌ Error extracting results (v3):', error);
         throw error;
     }
 };

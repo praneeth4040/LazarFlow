@@ -18,7 +18,7 @@ export const ONBOARDING_SLIDES: OnboardingSlide[] = [
   },
   {
     id: '3',
-    title: 'Premium Layouts',
+    title: 'Custom Layouts',
     description: 'Beautiful, customizable themes to make your standings stand out.',
     icon: Star,
     colors: ['#065F46', '#10B981'],

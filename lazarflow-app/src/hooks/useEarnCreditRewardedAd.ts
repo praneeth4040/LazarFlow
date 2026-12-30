@@ -62,7 +62,6 @@ export const useEarnCreditRewardedAd = ({
         isLoading: false,
       }));
     } catch (e) {
-      console.warn('📢 Failed to fetch ad progress:', e);
       setProgress(prev => ({ ...prev, isLoading: false }));
     }
   }, []);
@@ -117,7 +116,6 @@ export const useEarnCreditRewardedAd = ({
     });
 
     const errorSub = ad.addAdEventListener(AdEventType.ERROR, (error: any) => {
-      console.warn('📢 Rewarded ad failed to load:', error?.message);
       isLoadedRef.current = false;
       setProgress(prev => ({ ...prev, isAdLoaded: false }));
       setTimeout(createAndLoad, AD_PLACEMENTS.EARN_CREDIT_REWARDED.retryDelayMs);
@@ -147,7 +145,7 @@ export const useEarnCreditRewardedAd = ({
       return;
     }
     if (!RewardedAd) {
-      onError?.('Ads are not available in this build.');
+      onError?.('Ads are unavailable right now. Please try again later.');
       return;
     }
     if (!isLoadedRef.current || !adRef.current) {

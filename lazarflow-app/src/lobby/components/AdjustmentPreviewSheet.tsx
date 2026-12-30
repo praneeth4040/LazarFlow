@@ -121,7 +121,6 @@ export const AdjustmentPreviewSheet: React.FC<Props> = ({
             Alert.alert('Saved!', 'Image saved to your gallery.');
             onClose();
         } catch (err) {
-            console.error('❌ Download error:', err);
             Alert.alert('Error', 'Failed to save the image. Please try again.');
         } finally {
             setDownloading(false);

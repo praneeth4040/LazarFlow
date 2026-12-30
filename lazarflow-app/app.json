@@ -27,6 +27,7 @@
     },
     "android": {
       "package": "com.lazarflow.app",
+      "allowBackup": false,
       "versionCode": 40,
       "permissions": [
         "CAMERA",

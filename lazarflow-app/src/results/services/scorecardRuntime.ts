@@ -26,12 +26,12 @@ async function load(): Promise<Inference> {
     throw error;
   }
   const sessions = { detector, recognizer };
-  return async (model, input, height, width) => {
-    const image = new Tensor('float32', input, [1, 3, height, width]);
+  return async (model, input, height, width, batch = 1) => {
+    const image = new Tensor('float32', input, [batch, 3, height, width]);
     try {
       const outputs = await sessions[model].run({ [config.input]: image });
       const output = outputs[config.output];
-      if (!output || output.type !== 'float32') throw new Error('Unexpected scorecard tensor.');
+      if (!output || output.type !== 'float32' || output.dims[0] !== batch) throw new Error('Unexpected scorecard tensor.');
       return output.data as Float32Array;
     } finally {
       image.dispose();
@@ -43,7 +43,7 @@ export function prepareScorecardReader(): Promise<Inference> {
   if (!loading) {
     loading = load().catch(() => {
       loading = undefined;
-      throw new Error('Could not load on-device OCR. Use an updated LazarFlow mobile build with the scorecard models.');
+      throw new Error('Please reopen LazarFlow and try again, or enter your results manually.');
     });
   }
   return loading;

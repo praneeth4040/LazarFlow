@@ -1,25 +1,13 @@
+import { useTranslation } from 'react-i18next';
+import { contactBusiness, designWhatsApp } from '../../lib/contactSupport';
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl, Linking } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native';
 import { Palette, MessageCircle, Sparkles, FileUp } from 'lucide-react-native';
 import { Theme } from '../../styles/theme';
 import { CommunityDesignCard, UserThemeCard } from './ThemeCards';
 import { getDesignImageSource } from '../../lib/dataService';
 import { Theme as ThemeType, getThemeType } from '../types';
 import { RENDER_TYPES, RenderTypeId } from '../../shared/domain/renderTypes';
-
-const WHATSAPP_NUMBER = '919121314837';
-const WHATSAPP_MESSAGE = "Hello LazarFlow, I'd like to request a custom design theme!";
-
-const openWhatsApp = () => {
-    const deepLink = `whatsapp://send?phone=${WHATSAPP_NUMBER}&text=${encodeURIComponent(WHATSAPP_MESSAGE)}`;
-    Linking.canOpenURL(deepLink).then(supported => {
-        if (supported) {
-            Linking.openURL(deepLink);
-        } else {
-            Linking.openURL(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(WHATSAPP_MESSAGE)}`);
-        }
-    });
-};
 
 interface DesignTabProps {
     designTab: string;
@@ -49,6 +37,7 @@ const DesignTab: React.FC<DesignTabProps> = ({
     onNavigateToDesign,
     onOpenImport,
 }) => {
+    const { t } = useTranslation();
     const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
 
     const matchesType = (t: ThemeType) => typeFilter === 'all' || getThemeType(t) === typeFilter;
@@ -115,13 +104,13 @@ const DesignTab: React.FC<DesignTabProps> = ({
                         </View>
                     </TouchableOpacity>
 
-                    <TouchableOpacity style={styles.whatsappCard} onPress={openWhatsApp} activeOpacity={0.8}>
+                    <TouchableOpacity style={styles.whatsappCard} accessibilityRole="link" onPress={() => contactBusiness('design')} activeOpacity={0.8}>
                         <View style={styles.whatsappIconWrap}>
                             <MessageCircle size={28} color="#25D366" />
                         </View>
                         <View style={styles.whatsappBody}>
-                            <Text style={styles.whatsappTitle}>Want a Custom Design?</Text>
-                            <Text style={styles.whatsappSubtitle}>Message us on WhatsApp and we'll create it for you!</Text>
+                            <Text style={styles.whatsappTitle}>{t('profile.customDesign')}</Text>
+                            <Text style={styles.whatsappSubtitle}>WhatsApp · {designWhatsApp}</Text>
                         </View>
                     </TouchableOpacity>
 
@@ -131,7 +120,7 @@ const DesignTab: React.FC<DesignTabProps> = ({
                             <Text style={styles.emptyText}>
                                 {typeFilter === 'all' ? 'No Custom Designs Yet' : `No ${RENDER_TYPES.find(rt => rt.id === typeFilter)?.label} Designs Yet`}
                             </Text>
-                            <Text style={styles.emptySubText}>Import a .des design file or message us on WhatsApp to get one!</Text>
+                            <Text style={styles.emptySubText}>Import a .des design file or contact us to request one.</Text>
                             <TouchableOpacity style={styles.emptyImportBtn} onPress={onOpenImport}>
                                 <FileUp size={15} color="#fff" />
                                 <Text style={styles.emptyImportBtnText}>Import a Design File</Text>

@@ -19,7 +19,7 @@ const ERROR_CONFIG: Record<string, any> = {
     default: {
         icon: AlertTriangle,
         title: 'An Error Occurred',
-        message: 'Something went wrong. We have been notified and are looking into it.',
+        message: 'Please go back and try again.',
         color: Theme.colors.accent,
     },
 };
@@ -31,10 +31,10 @@ interface GenericErrorPageProps {
 
 export const GenericErrorPage: React.FC<GenericErrorPageProps> = ({ navigation, route }) => {
     // Default to a generic error if no params are passed
-    const { errorCode = 'default', message } = route.params || {};
+    const { errorCode = 'default' } = route.params || {};
 
     const config = ERROR_CONFIG[errorCode] || ERROR_CONFIG.default;
-    const displayMessage = message || config.message;
+    const displayMessage = config.message;
     const IconComponent = config.icon;
 
     // Animation

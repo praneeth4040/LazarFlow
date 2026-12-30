@@ -1,3 +1,4 @@
+import { imagePart } from './privateUploads';
 import apiClient, { BASE_URL } from './apiClient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabaseClient';
@@ -67,10 +68,8 @@ export const registerPushToken = async (userId, token) => {
             token: token 
         };
         const response = await apiClient.post('/api/notifications/register-token', payload);
-        console.log('Push token registration response:', response.data);
         return true;
     } catch (error) {
-        console.error('Error registering push token:', error);
         throw error;
     }
 };
@@ -83,10 +82,8 @@ export const registerPushToken = async (userId, token) => {
 export const unregisterPushToken = async () => {
     try {
         const response = await apiClient.post('/api/notifications/unregister-token');
-        console.log('Push token unregistration response:', response.data);
         return true;
     } catch (error) {
-        console.error('Error unregistering push token:', error);
         return false;
     }
 };
@@ -100,19 +97,15 @@ export const getUserThemes = async (userId, forceRefresh = false) => {
             if (cached) {
                 const { data, timestamp } = JSON.parse(cached);
                 if (Date.now() - timestamp < CACHE_EXPIRY) {
-                    console.log('📦 Returning cached user themes');
                     return data;
                 }
             }
         } catch (e) {
-            console.error('Cache read error:', e);
         }
     }
 
     try {
-        console.log('🔍 Fetching user themes...');
         const { data: themes } = await apiClient.get('/api/themes');
-        console.log(`📦 Fetched ${themes?.length || 0} total themes from server`);
         
         // Show 'pending', 'verified', or themes with NO status (treated as verified by default)
         const userThemes = themes ? themes.filter(t => {
@@ -121,7 +114,6 @@ export const getUserThemes = async (userId, forceRefresh = false) => {
             // Show if it's mine and has a valid display status (or no status at all)
             return isOwn && (!status || status === 'pending' || status === 'verified');
         }) : [];
-        console.log(`👤 Found ${userThemes.length} displayable themes for user ${userId}`);
 
         if (userThemes.length > 0) {
             try {
@@ -130,13 +122,11 @@ export const getUserThemes = async (userId, forceRefresh = false) => {
                     JSON.stringify({ data: userThemes, timestamp: Date.now() })
                 );
             } catch (e) {
-                console.error('Cache write error:', e);
             }
         }
 
         return userThemes;
     } catch (error) {
-        console.error('Error fetching themes:', error);
         return [];
     }
 };
@@ -152,20 +142,16 @@ export const getCommunityDesigns = async (forceRefresh = false) => {
             if (cached) {
                 const { data, timestamp } = JSON.parse(cached);
                 if (Date.now() - timestamp < CACHE_EXPIRY) {
-                    console.log('📦 Returning cached community designs');
                     return data;
                 }
             }
         } catch (e) {
-            console.error('Cache read error:', e);
         }
     }
 
     try {
-        console.log('🎨 Fetching system themes from /api/themes...');
         
         const { data: themes } = await apiClient.get('/api/themes');
-        console.log(`📦 Fetched ${themes?.length || 0} total themes for community check`);
         
         // Show system themes (user_id is null/undefined) that are verified or have no status
         const designs = themes ? themes.filter(t => {
@@ -173,23 +159,19 @@ export const getCommunityDesigns = async (forceRefresh = false) => {
             const status = t.status?.toLowerCase();
             return isSystem && (!status || status === 'verified');
         }) : [];
-        console.log(`🌐 Found ${designs.length} verified system themes`);
         
         if (designs.length > 0) {
-            console.log(`✅ Found ${designs.length} system themes`);
             try {
                 await AsyncStorage.setItem(
                     CACHE_KEYS.COMMUNITY_DESIGNS, 
                     JSON.stringify({ data: designs, timestamp: Date.now() })
                 );
             } catch (e) {
-                console.error('Cache write error:', e);
             }
         }
         
         return designs;
     } catch (error) {
-        console.error('❌ Error in getCommunityDesigns:', error);
         return [];
     }
 };
@@ -197,19 +179,13 @@ export const getCommunityDesigns = async (forceRefresh = false) => {
 /**
  * Uploads a logo to the backend
  * @param {string} uri - The local URI of the image to upload
- * @param {string} fileName - The desired file name
  * @returns {Promise<string|null>} The public URL of the uploaded image
  */
-export const uploadLogo = async (uri, fileName) => {
+export const uploadLogo = async (uri) => {
     try {
-        console.log(`📤 Uploading logo: ${fileName}...`);
         
         const formData = new FormData();
-        formData.append('file', {
-            uri,
-            name: fileName,
-            type: 'image/png',
-        });
+        formData.append('file', imagePart({ uri }, 'logo'));
         
         const { data } = await apiClient.post('/api/storage/upload', formData, {
             headers: {
@@ -217,10 +193,8 @@ export const uploadLogo = async (uri, fileName) => {
             },
         });
             
-        console.log(`✅ Logo uploaded successfully: ${data.url}`);
         return data.url;
     } catch (error) {
-        console.error('❌ Upload failed:', error);
         return null;
     }
 };
@@ -273,7 +247,6 @@ export const getThemeShareLink = (themeId) => {
  */
 export const renderLobbyDesign = async (lobbyId, themeId, overrides = null) => {
     try {
-        console.log(`🎨 Requesting render for lobby ${lobbyId} with theme ${themeId}...`);
         
         const response = await apiClient.post(`/render/${lobbyId}/${themeId}`, overrides, {
             responseType: 'arraybuffer',
@@ -296,7 +269,6 @@ export const renderLobbyDesign = async (lobbyId, themeId, overrides = null) => {
         
         return null;
     } catch (error) {
-        console.error('❌ Error rendering design:', error);
         throw error;
     }
 };
@@ -306,7 +278,6 @@ export const renderLobbyDesign = async (lobbyId, themeId, overrides = null) => {
  */
 export const renderResults = async (lobbyId, themeId, renderType = 'standings', adjustments = null, renderInput = null, matchNumber = null) => {
     try {
-        console.log('🖼️ Requesting Results Render:', { lobbyId, themeId, renderType, adjustments, renderInput, matchNumber });
         const body = {
             lobbyId,
             themeId,
@@ -339,7 +310,6 @@ export const renderResults = async (lobbyId, themeId, renderType = 'standings', 
         }
         return null;
     } catch (error) {
-        console.error('❌ Error in renderResults:', error);
         throw error;
     }
 };
@@ -360,11 +330,9 @@ export const getLobbies = async (limit = null, includeTeams = false) => {
             url += `?${params.join('&')}`;
         }
         
-        console.log(`🔍 Fetching Lobbies: ${url}`);
         const response = await apiClient.get(url);
         return response.data;
     } catch (error) {
-        console.error('❌ Error in getLobbies:', error);
         throw error;
     }
 };
@@ -409,10 +377,8 @@ export const getLobbyTeams = async (lobbyId) => {
  * Backend: POST /api/lobbies/{id}/teams/upload-logo (5 MB, magic-sniffed).
  */
 export const uploadTeamLogo = async (lobbyId, uri) => {
-    const fileName = uri.split('/').pop() || 'logo.png';
-    const type = fileName.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg';
     const formData = new FormData();
-    formData.append('image', { uri, name: fileName, type });
+    formData.append('image', imagePart({ uri }, 'logo'));
     const { data } = await apiClient.post(
         `/api/lobbies/${lobbyId}/teams/upload-logo`,
         formData,
@@ -507,41 +473,29 @@ export const fetchThemes = async (status = null) => {
  * Endpoint: POST /api/themes/
  */
 export const uploadTheme = async (name, imageUri) => {
-    console.log('📤 [uploadTheme] Starting upload');
-    console.log('📤 [uploadTheme] name:', name);
-    console.log('📤 [uploadTheme] imageUri:', imageUri);
-    console.log('📤 [uploadTheme] imageUri type:', typeof imageUri);
 
     if (!imageUri) {
         throw new Error('No image URI provided to uploadTheme');
     }
 
     // ── Step 1: resolve file metadata ──────────────────────────────────────
-    const fileName  = imageUri.split('/').pop() || 'theme.png';
-    const ext       = (/\.(\w+)$/.exec(fileName) || [])[1] || 'png';
-    const mimeType  = `image/${ext}`;
-    console.log('📤 [uploadTheme] fileName:', fileName, '| mimeType:', mimeType);
+    const { name: fileName, type: mimeType } = imagePart({ uri: imageUri }, 'theme');
 
     // ── Step 2: read file as base64 using expo-file-system ───────────────
     // XHR cannot read file:// URIs in React Native. expo-file-system/legacy
     // works in Expo Go, dev builds, and production APKs.
-    console.log('📤 [uploadTheme] Reading file via expo-file-system...');
     const base64 = await FileSystem.readAsStringAsync(imageUri, {
         encoding: FileSystem.EncodingType.Base64,
     });
-    console.log('📤 [uploadTheme] File read OK, base64 length:', base64.length);
 
     // ── Step 3: build a unique storage path ───────────────────────────────
-    const { data: { user }, error: userError } = await supabase.auth.getUser();
-    if (userError) console.warn('📤 [uploadTheme] getUser error:', userError.message);
+    const { data: { user } } = await supabase.auth.getUser();
     const userId = user?.id ?? 'anonymous';
-    const storagePath = `${userId}/${Date.now()}-${fileName}`;
-    console.log('📤 [uploadTheme] storagePath:', storagePath);
+    const storagePath = `${userId}/${fileName}`;
 
     // ── Step 4: upload to Supabase Storage ───────────────────────────────
     // Pass base64 string directly with decode:true — avoids Uint8Array conversion issues
-    console.log('📤 [uploadTheme] Uploading to Supabase Storage...');
-    const { data: uploadData, error: uploadError } = await supabase.storage
+    const { error: uploadError } = await supabase.storage
         .from('themes')
         .upload(storagePath, decode(base64), {
             contentType: mimeType,
@@ -549,22 +503,17 @@ export const uploadTheme = async (name, imageUri) => {
         });
 
     if (uploadError) {
-        console.error('📤 [uploadTheme] Supabase upload error:', uploadError.message, uploadError);
         throw new Error(`Storage upload failed: ${uploadError.message}`);
     }
-    console.log('📤 [uploadTheme] Supabase upload success:', uploadData);
 
     // ── Step 5: get the public CDN URL ────────────────────────────────────
     const { data: { publicUrl } } = supabase.storage
         .from('themes')
         .getPublicUrl(storagePath);
-    console.log('📤 [uploadTheme] Public URL:', publicUrl);
 
     // ── Step 6: register with backend — just a tiny JSON payload ──────────
     const payload = { name, image_url: publicUrl };
-    console.log('📤 [uploadTheme] Registering with backend, payload:', JSON.stringify(payload));
     const { data } = await apiClient.post('/api/themes/', payload);
-    console.log('📤 [uploadTheme] Backend response:', data);
 
     return data;
 };
@@ -597,10 +546,7 @@ const resultScreenshots = (lobbyId, imageAssets) => {
     const formData = new FormData();
     formData.append('lobbyId', lobbyId);
     imageAssets.forEach((asset, idx) => {
-        const filename = asset.uri.split('/').pop() || `image_${idx}.jpg`;
-        const match = /\.(\w+)$/.exec(filename);
-        const type = asset.mimeType || (match ? `image/${match[1]}` : 'image/jpeg');
-        formData.append('images', { uri: asset.uri, name: filename, type });
+        formData.append('images', imagePart(asset, `image_${idx}`));
     });
     return formData;
 };
@@ -626,14 +572,7 @@ export const submitExtractResultsJob = async (lobbyId, imageAssets, options = {}
  * Returns a job_id immediately (HTTP 202).
  */
 export const submitProcessLobbyJob = async (lobbyId, imageAssets) => {
-    const formData = new FormData();
-    formData.append('lobbyId', lobbyId);
-    imageAssets.forEach((asset, idx) => {
-        const filename = asset.uri.split('/').pop() || `image_${idx}.jpg`;
-        const match = /\.(\w+)$/.exec(filename);
-        const type = match ? `image/${match[1]}` : 'image/jpeg';
-        formData.append('images', { uri: asset.uri, name: filename, type });
-    });
+    const formData = resultScreenshots(lobbyId, imageAssets);
     const { data } = await apiClient.post('/api/ai/process-lobby-v3-async', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
     });
@@ -661,24 +600,3 @@ export const listOcrJobs = async (limit = 20) => {
     const { data } = await apiClient.get(`/api/ai/jobs?limit=${limit}`);
     return data;
 };
-
-// ─── Lobby Sharing & LazarTrack Integration ────────────────────────────────────
-
-/**
- * Generate the shareable web URL that is sent to teams (e.g. via WhatsApp).
- * This is an HTTPS URL so all messengers render it as a clickable link.
- *
- * When the recipient opens this link in their browser:
- *   - On web (lazarflow.app/lobby/<id>): the landing page first attempts to
- *     launch LazarTrack via the lazartrack:// custom URL scheme, and if that
- *     fails it shows the lobby preview with an "Install LazarTrack" CTA.
- *   - On mobile with LazarFlow installed: deep-links directly into the
- *     LobbySharePage, which has the same "Add to LazarTrack" primary action.
- *
- * @param {string} lobbyId
- * @returns {string} e.g. "https://www.lazarflow.app/lobby/abc123"
- */
-export const getLobbyShareLink = (lobbyId) => {
-    return `https://www.lazarflow.app/lobby/${lobbyId}`;
-};
-

@@ -3,11 +3,9 @@ import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, Activi
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, Sparkles } from 'lucide-react-native';
 import { Theme } from '../../styles/theme';
-import { useSubscription } from '../../hooks/useSubscription';
 import { useCreateLobby } from '../hooks/useCreateLobby';
 
 export const CreateLobbyPage = ({ navigation }: any) => {
-    const { canUseAI, maxAILobbies } = useSubscription();
 
     const {
         name, setName,
@@ -15,7 +13,7 @@ export const CreateLobbyPage = ({ navigation }: any) => {
         pointsSystem, handlePointsChange,
         killPoints, setKillPoints,
         loading, handleCreate
-    } = useCreateLobby(canUseAI, maxAILobbies, navigation);
+    } = useCreateLobby(navigation);
 
     return (
         <SafeAreaView style={styles.container}>

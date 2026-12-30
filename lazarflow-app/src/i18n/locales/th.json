@@ -72,8 +72,8 @@
     "manageBilling": "จัดการการเรียกเก็บเงิน",
     "planDetails": "รายละเอียดแผนและใบแจ้งหนี้",
     "community": "ชุมชน",
-    "partnership": "พันธมิตร",
-    "collabRewards": "การทำงานร่วมกันและรางวัล",
+    "partnership": "ร่วมงานกับเรา",
+    "customDesign": "ขอออกแบบตามต้องการ",
     "support": "การสนับสนุน",
     "legalSupport": "กฎหมายและการสนับสนุน",
     "termsHelp": "ข้อกำหนดการให้บริการและศูนย์ช่วยเหลือ",
@@ -87,6 +87,11 @@
     "portuguese": "โปรตุเกส"
   },
   "results": {
+    "matchingTeams": "กำลังจับคู่ทีม",
+    "preparingResults": "กำลังเตรียมผลการแข่งขัน",
+    "stayHint": "โปรดเปิดหน้านี้ไว้จนกว่าผลการแข่งขันจะพร้อม",
+    "backgroundHint": "คุณออกจากหน้านี้แล้วดูการแจ้งเตือนภายหลังได้",
+    "continueBackground": "ทำงานต่อในเบื้องหลัง",
     "lexiViewAi": "LexiView AI",
     "manual": "ด้วยตนเอง",
     "matchEntriesCount": "รายการแมตช์ ({{count}})",

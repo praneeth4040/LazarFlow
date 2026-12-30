@@ -56,11 +56,24 @@ function boxScore(prob: Float32Array, width: number, height: number, quad: Point
   const right = Math.min(width - 1, Math.ceil(Math.max(...xs)));
   const bottom = Math.min(height - 1, Math.ceil(Math.max(...ys)));
   let sum = 0, count = 0;
+  // Most upright text boxes are axis aligned. Their entire integer interior
+  // contributes to the score, without four edge tests per pixel.
+  if (quad.every((p, i) => {
+    const next = quad[(i + 1) % 4];
+    return (p.x === next.x || p.y === next.y) && Number.isInteger(p.x) && Number.isInteger(p.y);
+  })) {
+    for (let y = top; y <= bottom; y++) {
+      const end = y * width + right;
+      for (let i = y * width + left; i <= end; i++) sum += prob[i];
+    }
+    return sum / ((right - left + 1) * (bottom - top + 1));
+  }
   for (let y = top; y <= bottom; y++) {
     for (let x = left; x <= right; x++) {
       let inside = true;
       for (let i = 0; i < 4; i++) {
-        if (cross(quad[i], quad[(i + 1) % 4], { x, y }) < -1e-5) {
+        const a = quad[i], b = quad[(i + 1) % 4];
+        if ((b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x) < -1e-5) {
           inside = false;
           break;
         }
@@ -100,32 +113,34 @@ export function detectBoxes(prob: Float32Array, width: number, height: number, c
   if (prob.length !== width * height) throw new Error('Unexpected scorecard detection output.');
   const { threshold, box_threshold, max_candidates } = config.detector;
   const seen = new Uint8Array(prob.length);
-  const queue = new Int32Array(prob.length);
   const boxes: Box[] = [];
   let candidates = 0;
-  // Only the outside boundary of each 8-connected region affects its convex hull.
+  // Flood-fill horizontal runs. Only their endpoints can affect the convex
+  // hull. Include one extra pixel on each side for diagonal connectivity.
   for (let start = 0; start < prob.length && candidates < max_candidates; start++) {
-    if (seen[start] || prob[start] <= threshold) continue;
+    if (prob[start] <= threshold || seen[start]) continue;
     candidates++;
-    let end = 1;
-    queue[0] = start;
-    seen[start] = 1;
     const edge: Point[] = [];
-    for (let i = 0; i < end; i++) {
-      const index = queue[i], x = index % width, y = Math.floor(index / width);
-      let boundary = false;
-      for (let yy = y - 1; yy <= y + 1; yy++) {
-        for (let xx = x - 1; xx <= x + 1; xx++) {
-          const next = yy * width + xx;
-          if (xx < 0 || yy < 0 || xx >= width || yy >= height || prob[next] <= threshold) {
-            boundary = true;
-          } else if (!seen[next]) {
-            seen[next] = 1;
-            queue[end++] = next;
-          }
+    const pending = [start];
+    while (pending.length) {
+      const index = pending.pop()!;
+      if (seen[index]) continue;
+      const y = Math.floor(index / width), row = y * width;
+      let left = index, right = index;
+      while (left > row && prob[left - 1] > threshold) left--;
+      while (right + 1 < row + width && prob[right + 1] > threshold) right++;
+      seen.fill(1, left, right + 1);
+      edge.push({ x: left - row, y });
+      if (right !== left) edge.push({ x: right - row, y });
+      for (let dy = -width; dy <= width; dy += 2 * width) {
+        if (row + dy < 0 || row + dy >= prob.length) continue;
+        const end = Math.min(row + width - 1, right + 1) + dy;
+        for (let i = Math.max(row, left - 1) + dy; i <= end; i++) {
+          if (prob[i] <= threshold || seen[i]) continue;
+          pending.push(i);
+          while (i < end && prob[i + 1] > threshold) i++;
         }
       }
-      if (boundary) edge.push({ x, y });
     }
     const quad = rectangle(edge, 3);
     if (!quad || boxScore(prob, width, height, quad) < box_threshold) continue;

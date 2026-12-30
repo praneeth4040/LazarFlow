@@ -58,7 +58,7 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({ navigation }) => {
       // AppNavigator listens to SIGNED_IN and navigates automatically
     } catch (err: any) {
       if (err.message !== 'CANCELLED') {
-        Alert.alert('Google Sign-In Failed', err.message || 'Something went wrong. Please try again.');
+        Alert.alert('Google sign-in failed', 'Please try again or sign in with your email.');
       }
     } finally {
       setGoogleLoading(false);

@@ -41,7 +41,6 @@ export const useEditLobby = (lobbyId: string, navigation: any) => {
             }));
             setMetadataList(list);
         } catch (error) {
-            console.error('Error fetching lobby:', error);
             Alert.alert('Error', extractApiErrorMessage(error, 'Failed to load lobby details'));
             navigation.goBack();
         } finally {
@@ -87,7 +86,6 @@ export const useEditLobby = (lobbyId: string, navigation: any) => {
                 { text: 'OK', onPress: () => navigation.goBack() } as any
             ]);
         } catch (error) {
-            console.error('Error updating lobby:', error);
             Alert.alert('Error', extractApiErrorMessage(error, 'Failed to update lobby'));
         } finally {
             setSaving(false);
@@ -109,7 +107,6 @@ export const useEditLobby = (lobbyId: string, navigation: any) => {
                             await lobbyRepository.deleteLobby(lobbyId);
                             navigation.navigate('Dashboard');
                         } catch (err) {
-                            console.error('Error deleting lobby:', err);
                             Alert.alert("Error", extractApiErrorMessage(err, "Failed to delete lobby"));
                         } finally {
                             setSaving(false);

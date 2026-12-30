@@ -33,6 +33,9 @@ const PlayerBadge = ({ name, onChangeName }: { name: string, onChangeName: (name
                 ref={inputRef}
                 style={styles.playerBadgeInput}
                 value={name}
+                placeholder="Empty slot"
+                autoCorrect={false}
+                autoCapitalize="none"
                 onChangeText={onChangeName}
                 onFocus={() => setIsFocused(true)}
                 onBlur={() => setIsFocused(false)}
@@ -87,13 +90,13 @@ export const SlotMappingSection: React.FC<SlotMappingSectionProps> = ({
                         {item.url && (
                             <View style={styles.ocrSection}>
                                 <View style={styles.ocrHeaderRow}>
-                                    <Text style={styles.slotFieldLabel}>IN-GAME LOBBY OCR SNIPPET</Text>
+                                    <Text style={styles.slotFieldLabel}>TEAM CARD</Text>
                                     <TouchableOpacity 
                                         style={styles.inspectBtn}
                                         onPress={() => item.url && onInspectCrop && onInspectCrop(item.url)}
                                     >
                                         <Search size={14} color="#1a1a1a" />
-                                        <Text style={styles.inspectBtnText}>Inspect Crop</Text>
+                                        <Text style={styles.inspectBtnText}>Inspect image</Text>
                                     </TouchableOpacity>
                                 </View>
                                 <View style={styles.ocrContainer}>
@@ -132,7 +135,7 @@ export const SlotMappingSection: React.FC<SlotMappingSectionProps> = ({
 
                         <View style={styles.sectionSpacing}>
                             <View style={styles.rosterHeaderRow}>
-                                <Text style={styles.slotFieldLabel}>MAPPED ROSTER MEMBERS ({item.players?.length || 0})</Text>
+                                <Text style={styles.slotFieldLabel}>MAPPED ROSTER MEMBERS ({item.players?.filter(name => name?.trim()).length || 0})</Text>
                             </View>
                             <View style={styles.slotPlayerList}>
                                 {item.players && item.players.length > 0 ? (
@@ -167,7 +170,7 @@ export const SlotMappingSection: React.FC<SlotMappingSectionProps> = ({
                 )}
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.cancelBtn} onPress={onDismiss}>
+            <TouchableOpacity style={styles.cancelBtn} disabled={submittingMappings} onPress={onDismiss}>
                 <Text style={styles.cancelBtnText}>Cancel & Dismiss</Text>
             </TouchableOpacity>
         </View>

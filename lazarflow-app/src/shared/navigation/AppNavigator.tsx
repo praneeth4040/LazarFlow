@@ -1,5 +1,6 @@
+import { OcrJobProvider } from '../../context/OcrJobContext';
 import React, { useState, useEffect } from 'react';
-import { View, ActivityIndicator } from 'react-native';
+import { LoadingScreen } from '../components/LoadingScreen';
 import { createStackNavigator } from '@react-navigation/stack';
 import { NavigationContainer } from '@react-navigation/native';
 import * as Linking from 'expo-linking';
@@ -33,11 +34,8 @@ import { CalculateResultsPage } from '../../results/pages/CalculateResultsPage';
 import { ResetPasswordPage } from '../../auth/pages/ResetPasswordPage';
 import { DesignDetailsPage } from '../../dashboard/pages/DesignDetailsPage';
 import DesImportPage from '../../dashboard/pages/DesImportPage';
-import { SubscriptionPlansPage } from '../../subscription/pages/SubscriptionPlansPage';
-import { PaymentStatusPage } from '../../subscription/pages/PaymentStatusPage';
 import { GenericErrorPage } from '../../shared/pages/GenericErrorPage';
 import NotificationsPage from '../../notifications/pages/NotificationsPage';
-import PromoOfferPage from '../../promo/pages/PromoOfferPage';
 
 export type RootStackParamList = {
     Onboarding: undefined;
@@ -56,11 +54,8 @@ export type RootStackParamList = {
     EditLobby: { lobbyId: string };
     DesignDetails: undefined;
     DesImport: { pendingDesUri?: string } | undefined;
-    SubscriptionPlans: undefined;
-    PaymentStatus: undefined;
     GenericError: undefined;
     Notifications: undefined;
-    PromoOffer: undefined;
 };
 
 const Stack = createStackNavigator<RootStackParamList>();
@@ -85,13 +80,10 @@ export default function AppNavigator() {
 
                     if (isExpired) {
                         // Try to refresh before deciding
-                        console.log('🕒 Startup: session expired, attempting refresh…');
                         const { data: refreshed, error } = await supabase.auth.refreshSession();
                         if (!error && refreshed?.session) {
-                            console.log('✅ Startup refresh succeeded');
                             setSession(refreshed.session);
                         } else {
-                            console.log('🚪 Startup refresh failed — going to login');
                             setSession(null);
                         }
                     } else {
@@ -101,7 +93,6 @@ export default function AppNavigator() {
                     setSession(null);
                 }
             } catch (e) {
-                console.error('Session check failed', e);
                 setSession(null);
             } finally {
                 setIsLoading(false);
@@ -111,33 +102,24 @@ export default function AppNavigator() {
 
         // Listen for Supabase auth state changes (Crucial for Forgot Password)
         const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-            console.log('🔔 Supabase Auth Event:', event);
             
             if (event === 'PASSWORD_RECOVERY') {
-                console.log('🔑 Password recovery mode detected!');
                 setIsRecovering(true);
                 setSession(session);
             } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
                 // TOKEN_REFRESHED also means the session is alive — keep the user in
-                console.log(`✅ Supabase ${event} Event`);
                 setSession(session);
             } else if (event === 'SIGNED_OUT') {
                 // Supabase fires SIGNED_OUT for network hiccups or internal errors.
                 // Confirm by calling getUser() which hits the network — if it fails,
                 // the session is genuinely dead and we send the user to login.
-                console.log('🔔 Supabase SIGNED_OUT — verifying session before acting…');
                 supabase.auth.getUser().then(({ data, error }) => {
-                    if (!error && data?.user) {
-                        // Server confirmed the user is still valid — false SIGNED_OUT
-                        console.log('✅ False SIGNED_OUT ignored — user still authenticated.');
-                    } else {
-                        console.log('🚪 SIGNED_OUT confirmed — navigating to login.');
+                    if (error || !data?.user) {
                         setSession(null);
                         setIsRecovering(false);
                     }
                 }).catch(() => {
                     // Network error during check — treat as signed out to avoid being stuck
-                    console.warn('⚠️ Could not verify session — treating as signed out.');
                     setSession(null);
                     setIsRecovering(false);
                 });
@@ -146,14 +128,12 @@ export default function AppNavigator() {
 
         // Listen for internal auth events
         const unsubscribeSignIn = authEvents.on('SIGNED_IN', (data: any) => {
-             console.log('👤 Internal SIGNED_IN Event');
-             setSession(data.session || { access_token: 'valid' });
+             setSession({ ...data.session, user: data.session?.user ?? data.user });
              // Only reset if we're not in a recovery flow
              setIsRecovering(prev => prev ? prev : false);
         });
 
         const unsubscribeSignOut = authEvents.on('SIGNED_OUT', () => {
-             console.log('🚪 User signed out');
              setSession(null);
              setIsRecovering(false);
         });
@@ -165,13 +145,7 @@ export default function AppNavigator() {
         };
     }, []);
 
-    if (isLoading) {
-        return (
-            <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Theme.colors.secondary }}>
-                <ActivityIndicator size="large" color={Theme.colors.accent} />
-            </View>
-        );
-    }
+    if (isLoading) return <LoadingScreen title="LazarFlow" />;
 
     const prefix = Linking.createURL('/');
 
@@ -192,7 +166,9 @@ export default function AppNavigator() {
         }
     };
 
+    const accountId = isRecovering ? null : session?.user?.id;
     return (
+        <OcrJobProvider key={accountId ?? 'guest'} accountId={accountId}>
         <NavigationContainer ref={navigationRef} linking={linking as any}>
             <Stack.Navigator
                 id="RootStack"
@@ -266,23 +242,8 @@ export default function AppNavigator() {
                             options={{ headerShown: false }}
                         />
                         <Stack.Screen
-                            name="SubscriptionPlans"
-                            component={SubscriptionPlansPage}
-                            options={{ headerShown: false }}
-                        />
-                        <Stack.Screen
-                            name="PaymentStatus"
-                            component={PaymentStatusPage}
-                            options={{ headerShown: false }}
-                        />
-                        <Stack.Screen
                             name="GenericError"
                             component={GenericErrorPage}
-                            options={{ headerShown: false }}
-                        />
-                        <Stack.Screen
-                            name="PromoOffer"
-                            component={PromoOfferPage}
                             options={{ headerShown: false }}
                         />
                         <Stack.Screen
@@ -295,5 +256,6 @@ export default function AppNavigator() {
                 )}
             </Stack.Navigator>
         </NavigationContainer>
+        </OcrJobProvider>
     );
 }

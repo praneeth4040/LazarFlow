@@ -47,7 +47,6 @@ const languageDetector: any = {
       
       callback('en');
     } catch (error) {
-      console.error('Error detecting language:', error);
       callback('en');
     }
   },
@@ -56,7 +55,6 @@ const languageDetector: any = {
     try {
       await AsyncStorage.setItem(LANGUAGE_KEY, language);
     } catch (error) {
-      console.error('Error caching language:', error);
     }
   },
 };
